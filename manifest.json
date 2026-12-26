@@ -1,0 +1,19 @@
+{
+  "name": "Mídia Indoor TV — Ivan's BarberShop",
+  "short_name": "Mídia TV",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b0e0b",
+  "theme_color": "#0f1410",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mídia Indoor TV — Ivan's BarberShop</title>
+
+  <!-- Configuração PWA para GitHub Pages (caminhos relativos) -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f1410" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Mídia TV" />
+  <link rel="apple-touch-icon" href="./icon.png" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & Playfair Display -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0b0e0b',
+            charcoal: '#121712',
+            surface: '#192019',
+            olive: {
+              DEFAULT: '#2f3b2c',
+              light: '#41523d',
+              dark: '#1f281d',
+            },
+            gold: {
+              DEFAULT: '#d4af37',
+              light: '#ebd070',
+              dark: '#a88720',
+            },
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['Playfair Display', 'Georgia', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #0b0e0b;
+      color: #f3f1e7;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Barra de rolagem personalizada */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #121712;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2f3b2c;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #d4af37;
+    }
+
+    /* Fundo sutil com iluminação verde oliva e dourado */
+    .barber-bg {
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(47, 59, 44, 0.35) 0%, transparent 48%),
+        radial-gradient(circle at 85% 85%, rgba(212, 175, 55, 0.1) 0%, transparent 44%);
+    }
+
+    .btn-gold-glow {
+      box-shadow: 0 0 22px rgba(212, 175, 55, 0.25);
+      transition: all 0.25s ease;
+    }
+    .btn-gold-glow:hover {
+      box-shadow: 0 0 32px rgba(212, 175, 55, 0.45);
+      transform: translateY(-1px);
+    }
+
+    /* Transições do Player TV */
+    .tv-slide {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1.03);
+      transition: opacity 0.85s ease-in-out, transform 6s ease-out;
+      will-change: opacity, transform;
+    }
+    .tv-slide.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+      z-index: 2;
+    }
+
+    /* Letreiro rolante (Ticker) */
+    .ticker-wrap {
+      overflow: hidden;
+      white-space: nowrap;
+      width: 100%;
+    }
+    .ticker-track {
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+      will-change: transform;
+      animation: ticker-scroll 28s linear infinite;
+    }
+    @keyframes ticker-scroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* Switch toggle customizado */
+    input[type="checkbox"]:checked + div .dot {
+      transform: translateX(1.25rem);
+      background-color: #d4af37;
+    }
+
+    /* Ocultar cursor quando inativo na TV */
+    .tv-idle {
+      cursor: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen barber-bg antialiased selection:bg-gold/30 selection:text-gold-light">
+
+  <!-- ==================== NOTIFICAÇÕES (TOAST) ==================== -->
+  <div id="toast-container" class="fixed top-5 right-5 z-[140] flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+  <!-- ==================== MODAL DE CONFIRMAÇÃO ==================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-[130] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-surface border border-olive-light/60 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <h3 id="confirm-title" class="text-lg font-semibold text-white">Confirmar ação</h3>
+      <p id="confirm-message" class="text-sm text-stone-300 mt-2">Tem certeza que deseja continuar?</p>
+      <div class="flex justify-end gap-3 mt-6">
+        <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-medium bg-charcoal border border-olive-light/50 text-stone-200 hover:bg-olive transition cursor-pointer">
+          Cancelar
+        </button>
+        <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600 text-white hover:bg-red-500 transition cursor-pointer">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Input oculto para importação de JSON -->
+  <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
+
+  <!-- ==================== 1. PAINEL ADMIN ==================== -->
+  <div id="admin-view" class="min-h-screen flex flex-col">
+    <!-- Cabeçalho -->
+    <header class="sticky top-0 z-40 bg-obsidian/90 backdrop-blur-md border-b border-olive-light/35">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5 w-full lg:w-auto">
+          <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-olive to-olive-dark border border-gold/60 flex items-center justify-center shrink-0 shadow-lg">
+            <svg class="w-6 h-6 text-gold" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <rect x="2" y="4" width="20" height="14" rx="2.5" />
+              <path d="M8 21h8M12 18v3" stroke-linecap="round" />
+              <polygon points="10,8.5 15.5,11 10,13.5" fill="currentColor" stroke="none" />
+            </svg>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[11px] uppercase tracking-[0.2em] text-gold font-semibold">Mídia Indoor TV • PWA</span>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-olive/60 text-stone-200 border border-olive-light/60">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                Salvo localmente
+              </span>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-serif font-bold text-white tracking-wide leading-tight mt-0.5">
+              Ivan's BarberShop
+            </h1>
+            <p class="text-[11px] text-stone-400 truncate">
+              Av. Marechal Lott, 611 — Cafelândia, PR &nbsp;|&nbsp; (45) 99963-0632
+            </p>
+          </div>
+        </div>
+
+        <!-- Ações do Topo -->
+        <div class="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+          <button
+            id="btn-export-json"
+            class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-charcoal hover:bg-olive border border-olive-light/50 text-stone-200 text-xs sm:text-sm font-medium transition cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-gold" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            Exportar JSON
+          </button>
+
+          <button
+            id="btn-import-json"
+            class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-charcoal hover:bg-olive border border-olive-light/50 text-stone-200 text-xs sm:text-sm font-medium transition cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-gold" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+            </svg>
+            Importar JSON
+          </button>
+
+          <button
+            id="btn-copy-tv-link"
+            class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-charcoal hover:bg-olive border border-gold/45 text-gold-light text-xs sm:text-sm font-medium transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+            </svg>
+            Copiar Link da TV
+          </button>
+
+          <button
+            id="btn-open-tv-mode"
+            class="btn-gold-glow w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-gold-dark via-gold to-gold-light text-obsidian font-extrabold text-xs sm:text-sm tracking-wide cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+            </svg>
+            Abrir Modo TV
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+
+        <!-- Coluna Esquerda: Adicionar Mídia & Configurações -->
+        <section class="lg:col-span-5 flex flex-col gap-6">
+
+          <!-- Card: Adicionar Slide / Link -->
+          <div class="bg-charcoal border border-olive-light/40 rounded-3xl p-5 sm:p-6 shadow-xl">
+            <h2 class="text-lg font-semibold text-white flex items-center gap-2 mb-4">
+              <span class="w-8 h-8 rounded-xl bg-olive border border-olive-light/70 flex items-center justify-center text-gold">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+              </span>
+              Adicionar Conteúdo
+            </h2>
+
+            <!-- Abas -->
+            <div class="grid grid-cols-2 gap-1.5 bg-obsidian p-1 rounded-2xl border border-olive-light/25 mb-5">
+              <button data-tab="slide" class="tab-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer bg-olive text-white">
+                Slide de Aviso
+              </button>
+              <button data-tab="url" class="tab-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer text-stone-400 hover:text-white">
+                Link Imagem / Vídeo
+              </button>
+            </div>
+
+            <!-- Aba 1: Slide de Aviso/Promoção -->
+            <div id="tab-slide" class="tab-panel space-y-3.5">
+              <div>
+                <label class="block text-xs font-medium text-stone-300 mb-1">Título Principal</label>
+                <input
+                  id="slide-title"
+                  type="text"
+                  placeholder="Ex: Corte & Barba Especial"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-olive-light/45 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-gold transition"
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-stone-300 mb-1">Subtítulo / Descrição</label>
+                <textarea
+                  id="slide-subtitle"
+                  rows="2"
+                  placeholder="Ex: Toalha quente, acabamento na navalha e atendimento exclusivo."
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-olive-light/45 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-gold transition resize-none"
+                ></textarea>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-stone-300 mb-1">Etiqueta (Badge)</label>
+                  <input
+                    id="slide-badge"
+                    type="text"
+                    value="Promoção"
+                    placeholder="Ex: Aviso, Horário"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-olive-light/45 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-gold transition"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-stone-300 mb-1">Tempo (segundos)</label>
+                  <input
+                    id="slide-duration"
+                    type="number"
+                    min="2"
+                    max="300"
+                    value="8"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-olive-light/45 text-sm text-white focus:outline-none focus:border-gold transition"
+                  />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-stone-300 mb-1">Estilo de Fundo</label>
+                <select
+                  id="slide-bg"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-olive-light/45 text-sm text-white focus:outline-none focus:border-gold transition"
+                >
+                  <option value="olive-gold">Verde Militar & Dourado</option>
+                  <option value="obsidian-gold">Preto & Dourado</option>
+                  <option value="deep-olive">Verde Oliva Escuro</option>
+                  <option value="gold-bronze">Dourado Bronze</option>
+                </select>
+              </div>
+              <button
+                id="btn-add-slide"
+                class="w-full py-3 rounded-xl bg-olive hover:bg-olive-light border border-gold/35 text-white font-semibold text-sm transition cursor-pointer"
+              >
+                Adicionar Slide à Playlist
+              </button>
+            </div>
+
+            <!-- Aba 2: Link Direto de Imagem / Vídeo -->
+            <div id="tab-url" class="tab-panel hidden space-y-3.5">
+              <div>
+                <label class="block text-xs font-medium text-stone-300 mb-1">Título / Identificação</label>
+                <input
+                  id="url-title"
+                  type="text"
+                  placeholder="Ex: Arte Degradê Navalhado"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-olive-light/45 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-gold transition"
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-stone-300 mb-1">URL Direta (.jpg, .png, .webp, .mp4)</label>
+                <input
+                  id="url-input"
+                  type="url"
+                  placeholder="https://exemplo.com/imagem.jpg"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-olive-light/45 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-gold transition"
+                />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-stone-300 mb-1">Tipo</label>
+                  <select
+                    id="url-type"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-olive-light/45 text-sm text-white focus:outline-none focus:border-gold transition"
+                  >
+                    <option value="image">Imagem</option>
+                    <option value="video">Vídeo (.mp4)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-stone-300 mb-1">Tempo (segundos)</label>
+                  <input
+                    id="url-duration"
+                    type="number"
+                    min="2"
+                    max="600"
+                    value="10"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-olive-light/45 text-sm text-white focus:outline-none focus:border-gold transition"
+                  />
+                </div>
+              </div>
+              <button
+                id="btn-add-url"
+                class="w-full py-3 rounded-xl bg-olive hover:bg-olive-light border border-gold/35 text-white font-semibold text-sm transition cursor-pointer"
+              >
+                Adicionar Link à Playlist
+              </button>
+            </div>
+          </div>
+
+          <!-- Card: Configurações da TV -->
+          <div class="bg-charcoal border border-olive-light/40 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+            <h2 class="text-lg font-semibold text-white flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-olive border border-olive-light/70 flex items-center justify-center text-gold">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
+                </svg>
+              </span>
+              Configurações da TV
+            </h2>
+
+            <label class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-obsidian/70 border border-olive-light/30 cursor-pointer">
+              <div>
+                <div class="text-sm font-medium text-white">Exibir Relógio e Data</div>
+                <div class="text-xs text-stone-400">Mostra hora e data no canto superior da TV</div>
+              </div>
+              <input id="cfg-clock" type="checkbox" class="sr-only" checked />
+              <div class="w-11 h-6 bg-stone-700 rounded-full relative transition shrink-0">
+                <span class="dot absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform"></span>
+              </div>
+            </label>
+
+            <div class="p-3 rounded-2xl bg-obsidian/70 border border-olive-light/30 space-y-2.5">
+              <label class="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <div class="text-sm font-medium text-white">Letreiro Rolante (Ticker)</div>
+                  <div class="text-xs text-stone-400">Faixa de avisos na parte inferior da TV</div>
+                </div>
+                <input id="cfg-ticker" type="checkbox" class="sr-only" checked />
+                <div class="w-11 h-6 bg-stone-700 rounded-full relative transition shrink-0">
+                  <span class="dot absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform"></span>
+                </div>
+              </label>
+              <textarea
+                id="cfg-ticker-text"
+                rows="2"
+                placeholder="Texto do letreiro rolante..."
+                class="w-full px-3.5 py-2 rounded-xl bg-charcoal border border-olive-light/45 text-xs sm:text-sm text-gold-light placeholder-stone-500 focus:outline-none focus:border-gold transition resize-none"
+              ></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- Coluna Direita: Playlist -->
+        <section class="lg:col-span-7 flex flex-col">
+          <div class="bg-charcoal border border-olive-light/40 rounded-3xl p-5 sm:p-6 shadow-xl flex-1 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+              <div>
+                <h2 class="text-lg font-semibold text-white flex items-center gap-2">
+                  <span class="w-8 h-8 rounded-xl bg-olive border border-olive-light/70 flex items-center justify-center text-gold">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
+                    </svg>
+                  </span>
+                  Playlist da TV
+                </h2>
+                <p id="playlist-summary" class="text-xs text-stone-400 mt-1">0 slides cadastrados</p>
+              </div>
+              <button
+                id="btn-restore-defaults"
+                class="px-3 py-1.5 rounded-xl bg-obsidian hover:bg-olive border border-olive-light/45 text-xs text-stone-300 hover:text-gold-light transition cursor-pointer"
+              >
+                Restaurar Exemplos
+              </button>
+            </div>
+
+            <!-- Lista de Slides -->
+            <div id="playlist-container" class="space-y-3 flex-1"></div>
+
+            <!-- Estado Vazio -->
+            <div id="playlist-empty" class="hidden py-16 text-center border-2 border-dashed border-olive-light/35 rounded-2xl bg-obsidian/30">
+              <p class="text-sm font-medium text-stone-300">Sua playlist está vazia</p>
+              <p class="text-xs text-stone-500 mt-1">Adicione um slide de aviso ou link de mídia ao lado.</p>
+            </div>
+
+            <div class="mt-6 pt-4 border-t border-olive-light/25 text-xs text-stone-400">
+              <strong class="text-gold">Dica para Smart TV / TV Box:</strong>
+              Clique em <span class="text-stone-200 font-medium">Copiar Link da TV</span> para abrir direto em tela cheia (<code class="text-gold-light">?modo=tv</code>). Use <strong class="text-stone-200">Exportar / Importar JSON</strong> para transferir sua playlist entre dispositivos.
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="border-t border-olive-light/25 py-4 text-center text-xs text-stone-500 px-4">
+      Ivan's BarberShop — Av. Marechal Lott, 611 - Cafelândia, PR &nbsp;|&nbsp; (45) 99963-0632
+    </footer>
+  </div>
+
+  <!-- ==================== 2. MODO TV (PLAYER EM TELA CHEIA) ==================== -->
+  <div id="tv-view" class="fixed inset-0 z-[100] hidden bg-black overflow-hidden select-none">
+    <!-- Palco dos Slides -->
+    <div id="tv-stage" class="relative w-full h-full"></div>
+
+    <!-- Barra de Progresso Discreta -->
+    <div class="absolute top-0 left-0 right-0 h-1 bg-white/10 z-20 pointer-events-none">
+      <div id="tv-progress" class="h-full bg-gradient-to-r from-olive-light via-gold to-gold-light w-0"></div>
+    </div>
+
+    <!-- Selo Discreto da Barbearia -->
+    <div class="absolute top-5 left-6 z-20 hidden sm:flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-obsidian/65 backdrop-blur-md border border-olive-light/50 pointer-events-none">
+      <span class="w-2 h-2 rounded-full bg-gold animate-pulse"></span>
+      <span class="font-serif font-bold text-white text-sm tracking-wide">Ivan's BarberShop</span>
+    </div>
+
+    <!-- Relógio e Data em Tempo Real -->
+    <div
+      id="tv-clock"
+      class="absolute top-5 right-6 z-20 px-5 py-3 rounded-2xl bg-obsidian/70 backdrop-blur-md border border-gold/40 text-right shadow-2xl pointer-events-none"
+    >
+      <div id="clock-time" class="text-2xl sm:text-3xl font-bold tracking-wider text-white tabular-nums">00:00</div>
+      <div id="clock-date" class="text-[11px] sm:text-xs uppercase tracking-widest text-gold mt-0.5">--/--/----</div>
+    </div>
+
+    <!-- Letreiro Rolante Inferior -->
+    <div
+      id="tv-ticker-bar"
+      class="absolute bottom-0 left-0 right-0 z-20 bg-obsidian/95 border-t border-gold/40 py-2.5 sm:py-3 overflow-hidden shadow-2xl"
+    >
+      <div class="ticker-wrap">
+        <div id="tv-ticker-track" class="ticker-track text-sm sm:text-base md:text-lg font-medium tracking-wide text-gold-light"></div>
+      </div>
+    </div>
+
+    <!-- Controles Flutuantes (aparecem ao mover mouse ou tocar na tela) -->
+    <div
+      id="tv-controls"
+      class="absolute bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 sm:gap-3 px-4 py-2.5 rounded-2xl bg-obsidian/90 backdrop-blur-md border border-olive-light/70 shadow-2xl transition-opacity duration-300 opacity-0 pointer-events-none"
+    >
+      <button
+        id="tv-btn-admin"
+        title="Voltar ao Painel"
+        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-charcoal hover:bg-olive text-white border border-olive-light/60 transition cursor-pointer"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+        </svg>
+        Painel
+      </button>
+
+      <div class="w-px h-6 bg-olive-light/40"></div>
+
+      <button
+        id="tv-btn-playpause"
+        title="Pausar / Reproduzir"
+        class="p-2.5 rounded-xl bg-gold text-obsidian hover:bg-gold-light transition cursor-pointer"
+      >
+        <svg id="icon-pause" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+        <svg id="icon-play" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+
+      <button
+        id="tv-btn-next"
+        title="Próximo Slide"
+        class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-charcoal hover:bg-olive text-white border border-olive-light/60 transition cursor-pointer"
+      >
+        Próximo
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+        </svg>
+      </button>
+
+      <div class="w-px h-6 bg-olive-light/40"></div>
+
+      <button
+        id="tv-btn-fullscreen"
+        title="Tela Cheia"
+        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-charcoal hover:bg-olive text-gold-light border border-gold/40 transition cursor-pointer"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+        </svg>
+        <span class="hidden sm:inline">Tela Cheia</span>
+      </button>
+
+      <span id="tv-counter" class="px-2.5 py-1 rounded-lg bg-obsidian border border-olive-light/40 text-xs font-mono text-gold tabular-nums">1/1</span>
+    </div>
+  </div>
+
+  <!-- ==================== LÓGICA DA APLICAÇÃO ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'ivans_midia_indoor_v1';
+      const STORE_NAME = "Ivan's BarberShop";
+      const STORE_ADDRESS = 'Av. Marechal Lott, 611 - Cafelândia, PR';
+      const STORE_PHONE = '(45) 99963-0632';
+
+      const BG_THEMES = {
+        'olive-gold': 'linear-gradient(135deg, #0b0e0b 0%, #1f281d 55%, #2f3b2c 100%)',
+        'obsidian-gold': 'linear-gradient(135deg, #060706 0%, #141712 60%, #2d2511 100%)',
+        'deep-olive': 'linear-gradient(135deg, #0f1410 0%, #2f3b2c 100%)',
+        'gold-bronze': 'linear-gradient(135deg, #1a1508 0%, #4e3b10 60%, #7d611b 100%)',
+      };
+
+      const DEFAULT_SETTINGS = {
+        showClock: true,
+        showTicker: true,
+        tickerText: "Bem-vindo ao Ivan's BarberShop! • Cortes modernos, barba na navalha e toalha quente • Av. Marechal Lott, 611 - Cafelândia, PR • Agende pelo WhatsApp: (45) 99963-0632",
+      };
+
+      const DEFAULT_ITEMS = [
+        {
+          id: 'default-1',
+          type: 'slide',
+          badge: 'Corte & Barba',
+          title: 'Estilo Clássico & Moderno',
+          subtitle: 'Degradê navalhado, barba com toalha quente e acabamento impecável. Viva a experiência Ivan\'s BarberShop.',
+          bgTheme: 'olive-gold',
+          duration: 8,
+        },
+        {
+          id: 'default-2',
+          type: 'slide',
+          badge: 'Horário de Funcionamento',
+          title: 'Atendimento Especial',
+          subtitle: 'Terça a Sábado • Das 09:00 às 19:00. Garanta seu horário com antecedência e evite filas.',
+          bgTheme: 'deep-olive',
+          duration: 8,
+        },
+        {
+          id: 'default-3',
+          type: 'slide',
+          badge: 'Endereço & WhatsApp',
+          title: '(45) 99963-0632',
+          subtitle: 'Av. Marechal Lott, 611 — Cafelândia, PR. Agende seu horário pelo WhatsApp ou venha fazer uma visita!',
+          bgTheme: 'obsidian-gold',
+          duration: 9,
+        },
+      ];
+
+      // Estado
+      let state = {
+        settings: { ...DEFAULT_SETTINGS },
+        items: [],
+      };
+
+      let isPlayingTV = false;
+      let isPaused = false;
+      let currentIndex = 0;
+      let slideTimer = null;
+      let progressFrame = null;
+      let clockTimer = null;
+      let controlsTimer = null;
+      let confirmAction = null;
+
+      // Referências DOM
+      const el = {
+        adminView: document.getElementById('admin-view'),
+        tvView: document.getElementById('tv-view'),
+        toastContainer: document.getElementById('toast-container'),
+        confirmModal: document.getElementById('confirm-modal'),
+        confirmTitle: document.getElementById('confirm-title'),
+        confirmMessage: document.getElementById('confirm-message'),
+        confirmCancel: document.getElementById('confirm-cancel'),
+        confirmOk: document.getElementById('confirm-ok'),
+        importJsonInput: document.getElementById('import-json-input'),
+
+        btnExportJson: document.getElementById('btn-export-json'),
+        btnImportJson: document.getElementById('btn-import-json'),
+        btnCopyTvLink: document.getElementById('btn-copy-tv-link'),
+        btnOpenTvMode: document.getElementById('btn-open-tv-mode'),
+        btnRestoreDefaults: document.getElementById('btn-restore-defaults'),
+
+        tabBtns: document.querySelectorAll('.tab-btn'),
+        tabPanels: {
+          slide: document.getElementById('tab-slide'),
+          url: document.getElementById('tab-url'),
+        },
+
+        slideTitle: document.getElementById('slide-title'),
+        slideSubtitle: document.getElementById('slide-subtitle'),
+        slideBadge: document.getElementById('slide-badge'),
+        slideDuration: document.getElementById('slide-duration'),
+        slideBg: document.getElementById('slide-bg'),
+        btnAddSlide: document.getElementById('btn-add-slide'),
+
+        urlTitle: document.getElementById('url-title'),
+        urlInput: document.getElementById('url-input'),
+        urlType: document.getElementById('url-type'),
+        urlDuration: document.getElementById('url-duration'),
+        btnAddUrl: document.getElementById('btn-add-url'),
+
+        cfgClock: document.getElementById('cfg-clock'),
+        cfgTicker: document.getElementById('cfg-ticker'),
+        cfgTickerText: document.getElementById('cfg-ticker-text'),
+
+        playlistSummary: document.getElementById('playlist-summary'),
+        playlistContainer: document.getElementById('playlist-container'),
+        playlistEmpty: document.getElementById('playlist-empty'),
+
+        tvStage: document.getElementById('tv-stage'),
+        tvProgress: document.getElementById('tv-progress'),
+        tvClock: document.getElementById('tv-clock'),
+        clockTime: document.getElementById('clock-time'),
+        clockDate: document.getElementById('clock-date'),
+        tvTickerBar: document.getElementById('tv-ticker-bar'),
+        tvTickerTrack: document.getElementById('tv-ticker-track'),
+        tvControls: document.getElementById('tv-controls'),
+        tvBtnAdmin: document.getElementById('tv-btn-admin'),
+        tvBtnPlayPause: document.getElementById('tv-btn-playpause'),
+        tvBtnNext: document.getElementById('tv-btn-next'),
+        tvBtnFullscreen: document.getElementById('tv-btn-fullscreen'),
+        tvCounter: document.getElementById('tv-counter'),
+        iconPause: document.getElementById('icon-pause'),
+        iconPlay: document.getElementById('icon-play'),
+      };
+
+      // Utilitários
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function generateId() {
+        return 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function detectMediaType(url) {
+        const clean = (url || '').split('?')[0].toLowerCase();
+        return /\.(mp4|webm|ogg|mov)$/.test(clean) ? 'video' : 'image';
+      }
+
+      function showToast(msg, type = 'success') {
+        const toast = document.createElement('div');
+        const cls =
+          type === 'error'
+            ? 'bg-red-950/95 border-red-500/60 text-red-100'
+            : 'bg-surface/95 border-gold/60 text-white';
+        toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-2xl text-sm font-medium transition-all duration-300 translate-y-2 opacity-0 ${cls}`;
+        toast.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0 ${type === 'error' ? 'bg-red-400' : 'bg-gold'}"></span><span>${escapeHtml(msg)}</span>`;
+        el.toastContainer.appendChild(toast);
+        requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 3000);
+      }
+
+      function askConfirm(title, message, onConfirm) {
+        el.confirmTitle.textContent = title;
+        el.confirmMessage.textContent = message;
+        confirmAction = onConfirm;
+        el.confirmModal.classList.remove('hidden');
+        el.confirmModal.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        el.confirmModal.classList.add('hidden');
+        el.confirmModal.classList.remove('flex');
+        confirmAction = null;
+      }
+
+      el.confirmCancel.addEventListener('click', closeConfirm);
+      el.confirmOk.addEventListener('click', () => {
+        if (typeof confirmAction === 'function') confirmAction();
+        closeConfirm();
+      });
+
+      // Persistência em localStorage
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            state.settings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
+            state.items = Array.isArray(parsed.items) && parsed.items.length > 0
+              ? parsed.items
+              : DEFAULT_ITEMS.map((i) => ({ ...i }));
+            return;
+          }
+        } catch (err) {
+          console.warn('Erro ao ler localStorage:', err);
+        }
+        state.settings = { ...DEFAULT_SETTINGS };
+        state.items = DEFAULT_ITEMS.map((i) => ({ ...i }));
+        saveState();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.warn('Erro ao salvar no localStorage:', err);
+          showToast('Não foi possível salvar no dispositivo.', 'error');
+        }
+      }
+
+      // Renderização do Painel
+      function syncSettingsUI() {
+        el.cfgClock.checked = Boolean(state.settings.showClock);
+        el.cfgTicker.checked = Boolean(state.settings.showTicker);
+        el.cfgTickerText.value = state.settings.tickerText || '';
+      }
+
+      function renderPlaylist() {
+        el.playlistContainer.innerHTML = '';
+        const count = state.items.length;
+        el.playlistSummary.textContent = `${count} ${count === 1 ? 'slide cadastrado' : 'slides cadastrados'}`;
+
+        if (count === 0) {
+          el.playlistEmpty.classList.remove('hidden');
+          return;
+        }
+        el.playlistEmpty.classList.add('hidden');
+
+        state.items.forEach((item, idx) => {
+          const card = document.createElement('div');
+          card.className = 'flex flex-col sm:flex-row sm:items-center gap-3.5 p-3.5 rounded-2xl bg-obsidian/80 border border-olive-light/40 hover:border-gold/50 transition';
+
+          let thumb = '';
+          if (item.type === 'image') {
+            thumb = `<img src="${escapeHtml(item.src)}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/160x96/192019/d4af37?text=Imagem'" />`;
+          } else if (item.type === 'video') {
+            thumb = `<div class="w-full h-full bg-olive-dark flex flex-col items-center justify-center text-gold"><svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span class="text-[9px] uppercase tracking-wider text-stone-200 mt-0.5">Vídeo</span></div>`;
+          } else {
+            const bg = BG_THEMES[item.bgTheme] || BG_THEMES['olive-gold'];
+            thumb = `<div class="w-full h-full flex flex-col items-center justify-center px-1.5 text-center" style="background:${bg};"><span class="text-[9px] font-bold uppercase tracking-wider text-gold">${escapeHtml(item.badge || 'Aviso')}</span><span class="text-[10px] text-white/90 line-clamp-2 mt-0.5 leading-tight">${escapeHtml(item.title)}</span></div>`;
+          }
+
+          const typeLabel = item.type === 'image' ? 'Imagem' : item.type === 'video' ? 'Vídeo' : 'Slide';
+          const badgeStyle =
+            item.type === 'image'
+              ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+              : item.type === 'video'
+              ? 'bg-purple-500/15 text-purple-300 border-purple-500/30'
+              : 'bg-gold/15 text-gold-light border-gold/40';
+
+          card.innerHTML = `
+            <div class="flex items-center gap-3 flex-1 min-w-0">
+              <div class="w-24 h-14 sm:w-28 sm:h-16 rounded-xl overflow-hidden shrink-0 border border-olive-light/40 bg-black">
+                ${thumb}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 mb-1">
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${badgeStyle}">${typeLabel}</span>
+                  <span class="text-[10px] text-stone-500">#${idx + 1}</span>
+                </div>
+                <h3 class="text-sm font-semibold text-white truncate" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h3>
+                <div class="flex items-center gap-2 mt-1.5">
+                  <label class="text-[11px] text-stone-400">Tempo (s):</label>
+                  <input
+                    type="number"
+                    min="2"
+                    max="600"
+                    value="${item.duration || 8}"
+                    data-action="duration"
+                    data-id="${item.id}"
+                    class="w-16 px-2 py-1 rounded-lg bg-charcoal border border-olive-light/50 text-xs text-white text-center focus:outline-none focus:border-gold"
+                  />
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-1.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-olive-light/20">
+              <button data-action="up" data-id="${item.id}" ${idx === 0 ? 'disabled' : ''} title="Mover para cima" class="p-2 rounded-xl bg-charcoal border border-olive-light/40 text-stone-300 hover:text-white hover:bg-olive disabled:opacity-30 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5"/></svg>
+              </button>
+              <button data-action="down" data-id="${item.id}" ${idx === count - 1 ? 'disabled' : ''} title="Mover para baixo" class="p-2 rounded-xl bg-charcoal border border-olive-light/40 text-stone-300 hover:text-white hover:bg-olive disabled:opacity-30 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+              </button>
+              <button data-action="delete" data-id="${item.id}" title="Remover" class="p-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/25 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+              </button>
+            </div>
+          `;
+          el.playlistContainer.appendChild(card);
+        });
+      }
+
+      // Eventos do Painel
+      el.tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          el.tabBtns.forEach((b) => {
+            b.classList.remove('bg-olive', 'text-white');
+            b.classList.add('text-stone-400');
+          });
+          btn.classList.add('bg-olive', 'text-white');
+          btn.classList.remove('text-stone-400');
+          Object.entries(el.tabPanels).forEach(([k, p]) => p.classList.toggle('hidden', k !== target));
+        });
+      });
+
+      el.btnAddSlide.addEventListener('click', () => {
+        const title = el.slideTitle.value.trim();
+        if (!title) {
+          showToast('Digite um título para o slide.', 'error');
+          return;
+        }
+        state.items.push({
+          id: generateId(),
+          type: 'slide',
+          badge: el.slideBadge.value.trim() || 'Aviso',
+          title,
+          subtitle: el.slideSubtitle.value.trim(),
+          bgTheme: el.slideBg.value,
+          duration: Math.max(2, Math.min(600, parseInt(el.slideDuration.value, 10) || 8)),
+        });
+        el.slideTitle.value = '';
+        el.slideSubtitle.value = '';
+        saveState();
+        renderPlaylist();
+        showToast('Slide adicionado à playlist!');
+      });
+
+      el.urlInput.addEventListener('blur', () => {
+        if (el.urlInput.value.trim()) {
+          el.urlType.value = detectMediaType(el.urlInput.value.trim());
+        }
+      });
+
+      el.btnAddUrl.addEventListener('click', () => {
+        const src = el.urlInput.value.trim();
+        if (!src) {
+          showToast('Cole o link direto da imagem ou vídeo.', 'error');
+          return;
+        }
+        state.items.push({
+          id: generateId(),
+          type: el.urlType.value || detectMediaType(src),
+          title: el.urlTitle.value.trim() || 'Mídia via Link',
+          src,
+          duration: Math.max(2, Math.min(600, parseInt(el.urlDuration.value, 10) || 10)),
+        });
+        el.urlTitle.value = '';
+        el.urlInput.value = '';
+        saveState();
+        renderPlaylist();
+        showToast('Link adicionado à playlist!');
+      });
+
+      el.playlistContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const idx = state.items.findIndex((i) => i.id === btn.dataset.id);
+        if (idx === -1) return;
+
+        if (action === 'up' && idx > 0) {
+          [state.items[idx - 1], state.items[idx]] = [state.items[idx], state.items[idx - 1]];
+          saveState();
+          renderPlaylist();
+        } else if (action === 'down' && idx < state.items.length - 1) {
+          [state.items[idx], state.items[idx + 1]] = [state.items[idx + 1], state.items[idx]];
+          saveState();
+          renderPlaylist();
+        } else if (action === 'delete') {
+          const item = state.items[idx];
+          askConfirm('Remover slide', `Deseja remover "${item.title}" da playlist?`, () => {
+            state.items.splice(idx, 1);
+            saveState();
+            renderPlaylist();
+            showToast('Slide removido.');
+          });
+        }
+      });
+
+      el.playlistContainer.addEventListener('change', (e) => {
+        const input = e.target.closest('input[data-action="duration"]');
+        if (!input) return;
+        const item = state.items.find((i) => i.id === input.dataset.id);
+        if (!item) return;
+        item.duration = Math.max(2, Math.min(600, parseInt(input.value, 10) || 8));
+        input.value = item.duration;
+        saveState();
+      });
+
+      el.cfgClock.addEventListener('change', () => {
+        state.settings.showClock = el.cfgClock.checked;
+        saveState();
+      });
+
+      el.cfgTicker.addEventListener('change', () => {
+        state.settings.showTicker = el.cfgTicker.checked;
+        saveState();
+      });
+
+      el.cfgTickerText.addEventListener('input', () => {
+        state.settings.tickerText = el.cfgTickerText.value;
+        saveState();
+      });
+
+      el.btnRestoreDefaults.addEventListener('click', () => {
+        askConfirm('Restaurar exemplos', 'Isso vai substituir a playlist atual pelos 3 slides padrão da Ivan\'s BarberShop. Continuar?', () => {
+          state.items = DEFAULT_ITEMS.map((i) => ({ ...i }));
+          state.settings = { ...DEFAULT_SETTINGS };
+          saveState();
+          syncSettingsUI();
+          renderPlaylist();
+          showToast('Slides de exemplo restaurados!');
+        });
+      });
+
+      // Exportar JSON
+      el.btnExportJson.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'ivans_midia_indoor_backup.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Backup JSON exportado!');
+      });
+
+      // Importar JSON
+      el.btnImportJson.addEventListener('click', () => el.importJsonInput.click());
+      el.importJsonInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!Array.isArray(parsed.items)) throw new Error('Formato inválido');
+            state.settings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
+            state.items = parsed.items;
+            saveState();
+            syncSettingsUI();
+            renderPlaylist();
+            showToast('Playlist importada com sucesso!');
+          } catch {
+            showToast('Arquivo JSON inválido.', 'error');
+          }
+          el.importJsonInput.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      // Copiar Link da TV (compatível com iFrame via execCommand)
+      el.btnCopyTvLink.addEventListener('click', () => {
+        const url = new URL(window.location.href);
+        url.searchParams.set('modo', 'tv');
+        const temp = document.createElement('textarea');
+        temp.value = url.toString();
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        try {
+          document.execCommand('copy');
+          showToast('Link da TV copiado! Cole no navegador da TV.');
+        } catch {
+          showToast('Não foi possível copiar o link.', 'error');
+        }
+        document.body.removeChild(temp);
+      });
+
+      // Alternância entre Modos
+      function switchMode(mode) {
+        const url = new URL(window.location.href);
+        if (mode === 'tv') {
+          url.searchParams.set('modo', 'tv');
+          window.history.replaceState({}, '', url.toString());
+          startTV();
+        } else {
+          url.searchParams.delete('modo');
+          window.history.replaceState({}, '', url.toString());
+          stopTV();
+        }
+      }
+
+      el.btnOpenTvMode.addEventListener('click', () => switchMode('tv'));
+      el.tvBtnAdmin.addEventListener('click', () => switchMode('admin'));
+
+      // ==================== PLAYER TV ====================
+      function updateClock() {
+        const now = new Date();
+        el.clockTime.textContent = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        el.clockDate.textContent = now.toLocaleDateString('pt-BR', {
+          weekday: 'short',
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }).replace(/\./g, '');
+      }
+
+      function applyTicker() {
+        const text = (state.settings.tickerText || '').trim();
+        if (state.settings.showTicker && text) {
+          const piece = `<span class="mx-8 inline-flex items-center gap-4"><span>${escapeHtml(text)}</span><span class="text-gold">◆</span></span>`;
+          el.tvTickerTrack.innerHTML = piece.repeat(6);
+          el.tvTickerBar.classList.remove('hidden');
+        } else {
+          el.tvTickerBar.classList.add('hidden');
+        }
+      }
+
+      function createSlideElement(item) {
+        const wrap = document.createElement('div');
+        wrap.className = 'tv-slide bg-black';
+
+        if (item.type === 'image') {
+          wrap.innerHTML = `
+            <img
+              src="${escapeHtml(item.src)}"
+              alt="${escapeHtml(item.title)}"
+              class="w-full h-full object-cover"
+              onerror="this.src='https://placehold.co/1920x1080/121712/d4af37?text=Imagem+indisponivel'"
+            />`;
+        } else if (item.type === 'video') {
+          const video = document.createElement('video');
+          video.src = item.src;
+          video.className = 'w-full h-full object-cover';
+          video.autoplay = true;
+          video.muted = true;
+          video.playsInline = true;
+          wrap.appendChild(video);
+        } else {
+          const bg = BG_THEMES[item.bgTheme] || BG_THEMES['olive-gold'];
+          wrap.style.background = bg;
+          wrap.innerHTML = `
+            <div class="relative w-full h-full flex flex-col items-center justify-center text-center px-6 sm:px-14 md:px-24">
+              <div class="absolute inset-6 sm:inset-10 rounded-3xl border border-gold/25 pointer-events-none"></div>
+              <div class="mb-5 px-4 py-1.5 rounded-full border border-gold/60 bg-black/30 text-gold text-xs sm:text-sm uppercase tracking-[0.25em] font-semibold">
+                ${escapeHtml(STORE_NAME)} • ${escapeHtml(item.badge || 'Aviso')}
+              </div>
+              <h1 class="font-serif font-bold text-white text-4xl sm:text-6xl lg:text-7xl leading-tight max-w-5xl drop-shadow-lg">
+                ${escapeHtml(item.title)}
+              </h1>
+              ${item.subtitle ? `
+                <div class="w-24 h-1 rounded-full bg-gold my-6 sm:my-8"></div>
+                <p class="text-lg sm:text-2xl lg:text-3xl text-stone-200 max-w-4xl leading-relaxed font-light">
+                  ${escapeHtml(item.subtitle)}
+                </p>` : ''}
+              <div class="absolute bottom-14 sm:bottom-16 text-xs sm:text-sm text-stone-300/85 tracking-wide">
+                ${escapeHtml(STORE_ADDRESS)} &nbsp;|&nbsp; ${escapeHtml(STORE_PHONE)}
+              </div>
+            </div>`;
+        }
+        return wrap;
+      }
+
+      function clearTimers() {
+        if (slideTimer) { clearTimeout(slideTimer); slideTimer = null; }
+        if (progressFrame) { cancelAnimationFrame(progressFrame); progressFrame = null; }
+      }
+
+      function startProgress(durationMs) {
+        const start = performance.now();
+        el.tvProgress.style.width = '0%';
+        const step = (now) => {
+          if (!isPlayingTV || isPaused) return;
+          const pct = Math.min(100, ((now - start) / durationMs) * 100);
+          el.tvProgress.style.width = pct + '%';
+          if (pct < 100) progressFrame = requestAnimationFrame(step);
+        };
+        progressFrame = requestAnimationFrame(step);
+      }
+
+      function showSlide(index) {
+        if (!isPlayingTV || state.items.length === 0) return;
+        clearTimers();
+
+        currentIndex = ((index % state.items.length) + state.items.length) % state.items.length;
+        const item = state.items[currentIndex];
+        el.tvCounter.textContent = `${currentIndex + 1}/${state.items.length}`;
+
+        const oldSlides = Array.from(el.tvStage.querySelectorAll('.tv-slide'));
+        const nextSlide = createSlideElement(item);
+        el.tvStage.appendChild(nextSlide);
+        void nextSlide.offsetWidth;
+        nextSlide.classList.add('active');
+
+        oldSlides.forEach((old) => {
+          old.classList.remove('active');
+          const oldVid = old.querySelector('video');
+          if (oldVid) oldVid.pause();
+          setTimeout(() => old.remove(), 900);
+        });
+
+        const ms = Math.max(2, item.duration || 8) * 1000;
+        if (item.type === 'video') {
+          const vid = nextSlide.querySelector('video');
+          if (vid) {
+            vid.currentTime = 0;
+            if (!isPaused) vid.play().catch(() => {});
+            vid.onended = () => { if (isPlayingTV && !isPaused) showSlide(currentIndex + 1); };
+            vid.onerror = () => { if (isPlayingTV && !isPaused) slideTimer = setTimeout(() => showSlide(currentIndex + 1), 2500); };
+            el.tvProgress.style.width = '0%';
+            return;
+          }
+        }
+
+        if (!isPaused) {
+          startProgress(ms);
+          slideTimer = setTimeout(() => showSlide(currentIndex + 1), ms);
+        }
+      }
+
+      function togglePause() {
+        isPaused = !isPaused;
+        el.iconPause.classList.toggle('hidden', isPaused);
+        el.iconPlay.classList.toggle('hidden', !isPaused);
+        const activeVid = el.tvStage.querySelector('.tv-slide.active video');
+        if (isPaused) {
+          clearTimers();
+          if (activeVid) activeVid.pause();
+        } else if (activeVid) {
+          activeVid.play().catch(() => {});
+        } else {
+          const item = state.items[currentIndex];
+          const ms = Math.max(2, (item && item.duration) || 8) * 1000;
+          startProgress(ms);
+          slideTimer = setTimeout(() => showSlide(currentIndex + 1), ms);
+        }
+        revealControls();
+      }
+
+      function revealControls() {
+        el.tvView.classList.remove('tv-idle');
+        el.tvControls.classList.remove('opacity-0', 'pointer-events-none');
+        if (controlsTimer) clearTimeout(controlsTimer);
+        controlsTimer = setTimeout(() => {
+          if (!isPlayingTV) return;
+          el.tvControls.classList.add('opacity-0', 'pointer-events-none');
+          el.tvView.classList.add('tv-idle');
+        }, 3200);
+      }
+
+      function toggleFullscreen() {
+        const root = document.documentElement;
+        if (!document.fullscreenElement) {
+          if (root.requestFullscreen) root.requestFullscreen().catch(() => {});
+          else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+        } else {
+          if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        }
+      }
+
+      function startTV() {
+        isPlayingTV = true;
+        isPaused = false;
+        currentIndex = 0;
+
+        el.iconPause.classList.remove('hidden');
+        el.iconPlay.classList.add('hidden');
+        el.adminView.classList.add('hidden');
+        el.tvView.classList.remove('hidden');
+        el.tvStage.innerHTML = '';
+
+        el.tvClock.classList.toggle('hidden', !state.settings.showClock);
+        updateClock();
+        if (clockTimer) clearInterval(clockTimer);
+        clockTimer = setInterval(updateClock, 1000);
+
+        applyTicker();
+
+        if (state.items.length === 0) {
+          el.tvStage.innerHTML = '<div class="w-full h-full flex items-center justify-center bg-obsidian text-stone-300 text-xl px-6 text-center">Nenhum slide na playlist. Volte ao painel para adicionar.</div>';
+        } else {
+          showSlide(0);
+        }
+        revealControls();
+      }
+
+      function stopTV() {
+        isPlayingTV = false;
+        isPaused = false;
+        clearTimers();
+        if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+        if (controlsTimer) { clearTimeout(controlsTimer); controlsTimer = null; }
+        el.tvStage.querySelectorAll('video').forEach((v) => v.pause());
+        el.tvStage.innerHTML = '';
+        el.tvView.classList.add('hidden');
+        el.adminView.classList.remove('hidden');
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      }
+
+      el.tvBtnPlayPause.addEventListener('click', togglePause);
+      el.tvBtnNext.addEventListener('click', () => { showSlide(currentIndex + 1); revealControls(); });
+      el.tvBtnFullscreen.addEventListener('click', () => { toggleFullscreen(); revealControls(); });
+
+      ['mousemove', 'touchstart', 'click'].forEach((evt) => {
+        el.tvView.addEventListener(evt, (e) => {
+          if (isPlayingTV && !e.target.closest('#tv-controls')) revealControls();
+        }, { passive: true });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (!isPlayingTV) return;
+        if (e.key === 'ArrowRight') { showSlide(currentIndex + 1); revealControls(); }
+        else if (e.key === ' ') { e.preventDefault(); togglePause(); }
+        else if (e.key === 'Escape') { switchMode('admin'); }
+      });
+
+      // Inicialização
+      loadState();
+      syncSettingsUI();
+      renderPlaylist();
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('modo') === 'tv') {
+        startTV();
+      }
+    })();
+  </script>
+
+  <!-- Registro do Service Worker (PWA) -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('Service Worker não registrado:', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
