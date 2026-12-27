@@ -4,8 +4,8 @@
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
-  "display": "fullscreen",
-  "orientation": "landscape",
+  "display": "standalone",
+  "orientation": "any",
   "background_color": "#0b0e0b",
   "theme_color": "#0f1410",
   "icons": [
