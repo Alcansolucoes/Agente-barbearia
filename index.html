@@ -695,4 +695,341 @@
           showLogo: 'sim',
           kicker: "SEJA BEM-VINDO",
           title: "SEU VISUAL EM DIA",
-          body: "Ambiente climatizado, c
+          body: "Ambiente climatizado, cerveja gelada e atendimento de qualidade no centro de Cafelândia.",
+          footer: "@ivansbarbershop2024  •  Av. Marechal Lott, 611",
+          duration: 10
+        }
+      ]
+    };
+
+    let state = loadState();
+    let tvIndex = 0;
+    let tvTimer = null;
+    let progressTimer = null;
+    let controlsTimeout = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        if (!parsed.slides || !parsed.settings) return structuredClone(DEFAULT_STATE);
+        return parsed;
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function persist() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    function toggleFormFields() {
+      const t = document.getElementById('slide-type').value;
+      document.getElementById('fields-aviso').style.display = t === 'aviso' ? 'block' : 'none';
+      document.getElementById('fields-media').style.display = t === 'aviso' ? 'none' : 'block';
+    }
+
+    function renderAdmin() {
+      document.getElementById('cfg-ticker').value = state.settings.ticker || '';
+      document.getElementById('cfg-clock').checked = state.settings.showClock !== false;
+      document.getElementById('cfg-ticker-on').checked = state.settings.showTicker !== false;
+      document.getElementById('slide-count').textContent = state.slides.length;
+
+      const list = document.getElementById('slide-list');
+      list.innerHTML = '';
+
+      if (state.slides.length === 0) {
+        list.innerHTML = '<p style="color:#c2c5b4; text-align:center; padding:24px;">Nenhum slide na playlist.</p>';
+        return;
+      }
+
+      state.slides.forEach((s, i) => {
+        const item = document.createElement('div');
+        item.className = 'slide-item';
+        const label = s.type === 'aviso' ? 'Aviso / Barbearia' : (s.type === 'video' ? 'Vídeo' : 'Imagem');
+        item.innerHTML = `
+          <div class="slide-meta">
+            <span class="badge">${label} • ${s.duration}s</span>
+            <h3>${escapeHtml(s.title || s.kicker || 'Slide')}</h3>
+            <p>${escapeHtml((s.body || s.url || '').slice(0, 72))}</p>
+          </div>
+          <div class="slide-controls">
+            <button class="btn btn-sm" onclick="moveSlide(${i}, -1)" title="Subir">▲</button>
+            <button class="btn btn-sm" onclick="moveSlide(${i}, 1)" title="Descer">▼</button>
+            <button class="btn btn-sm" onclick="editSlide(${i})" title="Editar">Editar</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteSlide(${i})" title="Excluir">✕</button>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function saveSlide(e) {
+      e.preventDefault();
+      const editId = document.getElementById('edit-id').value;
+      const type = document.getElementById('slide-type').value;
+      const duration = Math.max(3, parseInt(document.getElementById('slide-duration').value || '10', 10));
+
+      let slide;
+      if (type === 'aviso') {
+        slide = {
+          id: editId || ('s-' + Date.now()),
+          type,
+          duration,
+          bg: document.getElementById('slide-bg').value,
+          showLogo: document.getElementById('slide-show-logo').value,
+          kicker: document.getElementById('slide-kicker').value.trim(),
+          title: document.getElementById('slide-title').value.trim(),
+          body: document.getElementById('slide-body').value.trim(),
+          footer: document.getElementById('slide-footer').value.trim()
+        };
+      } else {
+        const url = document.getElementById('media-url').value.trim();
+        if (!url) return showToast('Informe o link direto da mídia.');
+        slide = {
+          id: editId || ('s-' + Date.now()),
+          type,
+          duration,
+          title: document.getElementById('media-title').value.trim() || (type === 'video' ? 'Vídeo' : 'Imagem'),
+          url
+        };
+      }
+
+      if (editId) {
+        const idx = state.slides.findIndex(s => s.id === editId);
+        if (idx >= 0) state.slides[idx] = slide;
+      } else {
+        state.slides.push(slide);
+      }
+
+      persist();
+      resetForm();
+      renderAdmin();
+      showToast('Slide salvo com sucesso!');
+    }
+
+    function editSlide(i) {
+      const s = state.slides[i];
+      document.getElementById('edit-id').value = s.id;
+      document.getElementById('slide-type').value = s.type;
+      document.getElementById('slide-duration').value = s.duration;
+      toggleFormFields();
+
+      if (s.type === 'aviso') {
+        document.getElementById('slide-bg').value = s.bg || 'bg-barber-classic';
+        document.getElementById('slide-show-logo').value = s.showLogo || 'sim';
+        document.getElementById('slide-kicker').value = s.kicker || '';
+        document.getElementById('slide-title').value = s.title || '';
+        document.getElementById('slide-body').value = s.body || '';
+        document.getElementById('slide-footer').value = s.footer || '';
+      } else {
+        document.getElementById('media-title').value = s.title || '';
+        document.getElementById('media-url').value = s.url || '';
+      }
+
+      document.getElementById('form-title').textContent = 'Editar Slide';
+      document.getElementById('btn-cancel').style.display = 'inline-flex';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetForm() {
+      document.getElementById('slide-form').reset();
+      document.getElementById('edit-id').value = '';
+      document.getElementById('slide-duration').value = 10;
+      document.getElementById('slide-footer').value = 'Av. Marechal Lott, 611 — Cafelândia-PR  •  (45) 99963-0632';
+      document.getElementById('form-title').textContent = 'Adicionar Novo Slide';
+      document.getElementById('btn-cancel').style.display = 'none';
+      toggleFormFields();
+    }
+
+    function deleteSlide(i) {
+      state.slides.splice(i, 1);
+      persist();
+      renderAdmin();
+      showToast('Slide removido.');
+    }
+
+    function moveSlide(i, dir) {
+      const target = i + dir;
+      if (target < 0 || target >= state.slides.length) return;
+      [state.slides[i], state.slides[target]] = [state.slides[target], state.slides[i]];
+      persist();
+      renderAdmin();
+    }
+
+    function saveSettings() {
+      state.settings.ticker = document.getElementById('cfg-ticker').value;
+      state.settings.showClock = document.getElementById('cfg-clock').checked;
+      state.settings.showTicker = document.getElementById('cfg-ticker-on').checked;
+      persist();
+      showToast('Configurações salvas.');
+    }
+
+    function restoreDefaults() {
+      state = structuredClone(DEFAULT_STATE);
+      persist();
+      renderAdmin();
+      showToast('Slides padrão com a logo e fundo dourado carregados!');
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'midia_indoor_backup.json';
+      a.click();
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed.slides)) throw new Error();
+          state = parsed;
+          persist();
+          renderAdmin();
+          showToast('Backup importado com sucesso!');
+        } catch {
+          showToast('Arquivo JSON inválido.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function copyTvLink() {
+      const url = window.location.origin + window.location.pathname + '?modo=tv';
+      navigator.clipboard.writeText(url).then(() => showToast('Link do Modo TV copiado!'));
+    }
+
+    function openTvMode() {
+      const url = new URL(window.location.href);
+      url.searchParams.set('modo', 'tv');
+      window.location.href = url.toString();
+    }
+
+    function exitTvMode() {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('modo');
+      window.location.href = url.toString();
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    /* ================= TV PLAYER ================= */
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock-time').textContent = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      document.getElementById('clock-date').textContent = now.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
+    }
+
+    function startTvMode() {
+      document.getElementById('admin-view').style.display = 'none';
+      const tv = document.getElementById('tv-view');
+      tv.style.display = 'block';
+
+      document.getElementById('tv-clock').style.display = state.settings.showClock !== false ? 'block' : 'none';
+      document.getElementById('tv-ticker').style.display = state.settings.showTicker !== false ? 'flex' : 'none';
+      document.getElementById('tv-ticker-text').textContent = state.settings.ticker || '';
+
+      updateClock();
+      setInterval(updateClock, 1000);
+
+      const revealControls = () => {
+        tv.classList.add('show-controls');
+        clearTimeout(controlsTimeout);
+        controlsTimeout = setTimeout(() => tv.classList.remove('show-controls'), 3000);
+      };
+      tv.addEventListener('mousemove', revealControls);
+      tv.addEventListener('touchstart', revealControls);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') nextSlide();
+        if (e.key === 'ArrowLeft') prevSlide();
+        if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+      });
+
+      showTvSlide(0);
+    }
+
+    function showTvSlide(index) {
+      clearTimeout(tvTimer);
+      clearInterval(progressTimer);
+
+      if (!state.slides.length) {
+        document.getElementById('tv-stage').innerHTML = `<div class="tv-frame bg-barber-classic"><img class="tv-logo" src="./icon.png" alt="Ivan's BarberShop" /><h1 class="tv-title">IVAN'S BARBERSHOP</h1><p class="tv-body">Adicione slides no Painel Admin.</p></div>`;
+        return;
+      }
+
+      tvIndex = (index + state.slides.length) % state.slides.length;
+      const s = state.slides[tvIndex];
+      const stage = document.getElementById('tv-stage');
+      stage.className = 'tv-stage ' + (s.bg || 'bg-barber-classic');
+
+      if (s.type === 'imagem') {
+        stage.innerHTML = `<img class="tv-media" src="${escapeHtml(s.url)}" alt="${escapeHtml(s.title || '')}" />`;
+      } else if (s.type === 'video') {
+        stage.innerHTML = `<video class="tv-media" src="${escapeHtml(s.url)}" autoplay muted playsinline loop></video>`;
+      } else {
+        const logoHtml = (s.showLogo !== 'nao') ? `<img class="tv-logo" src="./icon.png" alt="Ivan's BarberShop" />` : '';
+        stage.innerHTML = `
+          <div class="tv-frame ${escapeHtml(s.bg || 'bg-barber-classic')}">
+            ${logoHtml}
+            ${s.kicker ? `<div class="tv-kicker">${escapeHtml(s.kicker)}</div>` : ''}
+            <div class="tv-title">${escapeHtml(s.title || '')}</div>
+            <div class="tv-body">${escapeHtml(s.body || '')}</div>
+            ${s.footer ? `<div class="tv-footer-info">${escapeHtml(s.footer)}</div>` : ''}
+          </div>
+        `;
+      }
+
+      const durMs = Math.max(3, s.duration || 10) * 1000;
+      const start = Date.now();
+      const bar = document.getElementById('tv-progress-bar');
+      bar.style.width = '0%';
+
+      progressTimer = setInterval(() => {
+        const pct = Math.min(100, ((Date.now() - start) / durMs) * 100);
+        bar.style.width = pct + '%';
+      }, 150);
+
+      tvTimer = setTimeout(() => nextSlide(), durMs);
+    }
+
+    function nextSlide() { showTvSlide(tvIndex + 1); }
+    function prevSlide() { showTvSlide(tvIndex - 1); }
+
+    /* ================= INIT ================= */
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('modo') === 'tv') {
+      startTvMode();
+    } else {
+      renderAdmin();
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
