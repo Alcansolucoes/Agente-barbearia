@@ -382,3 +382,10 @@
     }
   ]
 }
+{
+  "arquivo": "midia/fixacao-extra-forte.jpg",
+  "tipo": "imagem",
+  "duracao": 10,
+  "titulo": "FIXAÇÃO EXTRA FORTE",
+  "ativo": true
+}
