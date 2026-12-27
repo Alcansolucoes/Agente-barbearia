@@ -954,14 +954,33 @@
       document.getElementById('clock-date').textContent = now.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
     }
 
+    let wakeLock = null;
+
+    // Impede que a tela apague enquanto a TV estiver no ar.
+    async function keepScreenOn() {
+      try {
+        if (document.visibilityState === 'visible' && (!wakeLock || wakeLock.released)) {
+          wakeLock = await navigator.wakeLock?.request('screen');
+        }
+      } catch {} // aparelho sem suporte ou economia de energia
+    }
+
+    function applyTvSettings() {
+      document.getElementById('tv-clock').style.display = state.settings.showClock !== false ? 'block' : 'none';
+      document.getElementById('tv-ticker').style.display = state.settings.showTicker !== false ? 'flex' : 'none';
+      const ticker = document.getElementById('tv-ticker-text');
+      const text = state.settings.ticker || '';
+      ticker.textContent = text;
+      // Mesma velocidade de leitura para textos curtos ou longos.
+      ticker.style.animationDuration = Math.max(15, ticker.scrollWidth / 120) + 's';
+    }
+
     function startTvMode() {
       document.getElementById('admin-view').style.display = 'none';
       const tv = document.getElementById('tv-view');
       tv.style.display = 'block';
 
-      document.getElementById('tv-clock').style.display = state.settings.showClock !== false ? 'block' : 'none';
-      document.getElementById('tv-ticker').style.display = state.settings.showTicker !== false ? 'flex' : 'none';
-      document.getElementById('tv-ticker-text').textContent = state.settings.ticker || '';
+      applyTvSettings();
 
       updateClock();
       setInterval(updateClock, 1000);
@@ -974,7 +993,20 @@
       tv.addEventListener('mousemove', revealControls);
       tv.addEventListener('touchstart', revealControls);
 
+      // O navegador só libera tela cheia depois de um toque, clique ou tecla OK.
+      tv.addEventListener('click', (e) => {
+        revealControls();
+        if (!e.target.closest('.tv-controls') && !document.fullscreenElement) toggleFullscreen();
+      });
+
+      keepScreenOn();
+      document.addEventListener('visibilitychange', keepScreenOn);
+      tv.addEventListener('click', keepScreenOn);
+
       document.addEventListener('keydown', (e) => {
+        revealControls();
+        keepScreenOn();
+        if (e.key === 'Enter' && !e.target.closest('button')) toggleFullscreen();
         if (e.key === 'ArrowRight') nextSlide();
         if (e.key === 'ArrowLeft') prevSlide();
         if (e.key === 'f' || e.key === 'F') toggleFullscreen();
@@ -1000,7 +1032,7 @@
       if (s.type === 'imagem') {
         stage.innerHTML = `<img class="tv-media" src="${escapeHtml(s.url)}" alt="${escapeHtml(s.title || '')}" />`;
       } else if (s.type === 'video') {
-        stage.innerHTML = `<video class="tv-media" src="${escapeHtml(s.url)}" autoplay muted playsinline loop></video>`;
+        stage.innerHTML = `<video class="tv-media" src="${escapeHtml(s.url)}" autoplay muted playsinline></video>`;
       } else {
         const logoHtml = (s.showLogo !== 'nao') ? `<img class="tv-logo" src="./icon.png" alt="Ivan's BarberShop" />` : '';
         stage.innerHTML = `
@@ -1014,10 +1046,16 @@
         `;
       }
 
-      const durMs = Math.max(3, s.duration || 10) * 1000;
-      const start = Date.now();
       const bar = document.getElementById('tv-progress-bar');
       bar.style.width = '0%';
+
+      if (s.type === 'video') {
+        playVideo(stage.querySelector('video'), bar);
+        return;
+      }
+
+      const durMs = Math.max(3, s.duration || 10) * 1000;
+      const start = Date.now();
 
       progressTimer = setInterval(() => {
         const pct = Math.min(100, ((Date.now() - start) / durMs) * 100);
@@ -1025,6 +1063,37 @@
       }, 150);
 
       tvTimer = setTimeout(() => nextSlide(), durMs);
+
+      // Imagem que não carrega é pulada.
+      const img = stage.querySelector('img.tv-media');
+      if (img) img.onerror = () => {
+        if (!img.isConnected) return;
+        clearTimeout(tvTimer);
+        tvTimer = setTimeout(() => nextSlide(), 1500);
+      };
+    }
+
+    // O vídeo toca até o fim. Se ficar 10s sem andar, passa para o próximo.
+    function playVideo(video, bar) {
+      let lastTime = 0;
+      let lastMove = Date.now();
+      const skip = () => { if (video.isConnected) nextSlide(); };
+
+      video.muted = true;
+      video.onended = skip;
+      video.onerror = () => { tvTimer = setTimeout(skip, 1500); };
+      video.play().catch(() => {});
+
+      progressTimer = setInterval(() => {
+        if (video.currentTime !== lastTime) {
+          lastTime = video.currentTime;
+          lastMove = Date.now();
+        } else if (Date.now() - lastMove > 10000) {
+          skip();
+          return;
+        }
+        if (video.duration) bar.style.width = (video.currentTime / video.duration) * 100 + '%';
+      }, 250);
     }
 
     function nextSlide() { showTvSlide(tvIndex + 1); }
@@ -1059,7 +1128,7 @@
       if (params.get('modo') === 'tv') {
         startTvMode();
         // A cada 5 minutos a TV procura uma playlist nova.
-        setInterval(async () => { if (await syncPublished()) location.reload(); }, 5 * 60 * 1000);
+        setInterval(async () => { if (await syncPublished()) applyTvSettings(); }, 5 * 60 * 1000);
       } else {
         renderAdmin();
       }
