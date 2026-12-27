@@ -1,0 +1,916 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gerador de Mídia Indoor 16:9 — Ivan's BarberShop</title>
+  <!-- Tailwind CSS CDN para layout responsivo e moderno -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fontes elegantes do Google Fonts (Inter e Cinzel para toque clássico premium) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0A0A0A',
+            charcoal: '#141414',
+            gold: {
+              DEFAULT: '#D4AF37',
+              light: '#F5D77F',
+              dark: '#9E7B1C'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['Cinzel', 'serif']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Estilo customizado para sliders em preto e dourado */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #262626;
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #F5D77F, #D4AF37);
+      cursor: pointer;
+      border: 2px solid #0A0A0A;
+      box-shadow: 0 0 8px rgba(212, 175, 55, 0.45);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #F5D77F, #D4AF37);
+      cursor: pointer;
+      border: 2px solid #0A0A0A;
+      box-shadow: 0 0 8px rgba(212, 175, 55, 0.45);
+    }
+    /* Canvas responsivo mantendo proporção 16:9 */
+    #previewCanvas {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      display: block;
+    }
+    /* Animação do Toast de feedback */
+    @keyframes slideUp {
+      from { transform: translate(-50%, 20px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+    .toast-active {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-white min-h-screen font-sans antialiased selection:bg-gold selection:text-obsidian">
+
+  <!-- Cabeçalho -->
+  <header class="border-b border-gold/20 bg-charcoal/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-gold-light via-gold to-gold-dark flex items-center justify-center shadow-lg shadow-gold/20">
+          <!-- Ícone de tesoura / barbearia em SVG inline -->
+          <svg class="w-6 h-6 text-obsidian" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="6" cy="6" r="3"></circle>
+            <circle cx="6" cy="18" r="3"></circle>
+            <line x1="20" y1="4" x2="8.12" y2="15.88"></line>
+            <line x1="14.47" y1="14.48" x2="20" y2="20"></line>
+            <line x1="8.12" y1="8.12" x2="12" y2="12"></line>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-wide text-gold-light">Gerador de Mídia Indoor 16:9</h1>
+          <p class="text-xs text-neutral-400">Ivan's BarberShop • Full HD 1920×1080</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-neutral-300">
+        <span class="inline-block w-2 h-2 rounded-full bg-gold animate-pulse"></span>
+        <span>Pronto para GitHub Pages & TV Indoor</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Coluna de Controles (Esquerda no Desktop) -->
+    <section class="lg:col-span-5 xl:col-span-4 space-y-5 order-2 lg:order-1">
+
+      <!-- 1. Alternador de Modo: Produto / Serviço -->
+      <div class="bg-charcoal border border-neutral-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+        <h2 class="text-xs uppercase tracking-widest text-gold font-semibold mb-3">1. Tipo de Anúncio</h2>
+        <div class="grid grid-cols-2 gap-2 p-1 bg-obsidian rounded-xl border border-neutral-800">
+          <button id="btnModeProduto" type="button" class="py-2.5 px-3 rounded-lg text-sm font-bold transition-all bg-gradient-to-r from-gold-light to-gold text-obsidian shadow">
+            PRODUTO
+          </button>
+          <button id="btnModeServico" type="button" class="py-2.5 px-3 rounded-lg text-sm font-semibold transition-all text-neutral-300 hover:text-white">
+            SERVIÇO
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Upload de Foto e Ajustes -->
+      <div class="bg-charcoal border border-neutral-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs uppercase tracking-widest text-gold font-semibold">2. Foto do Produto / Serviço</h2>
+          <button id="btnResetPhoto" type="button" class="text-xs text-neutral-400 hover:text-gold-light transition hidden">Remover foto</button>
+        </div>
+
+        <!-- Área de Clique e Arrastar/Soltar -->
+        <label id="dropZone" for="imageInput" class="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-gold/40 hover:border-gold rounded-xl cursor-pointer bg-obsidian/70 hover:bg-obsidian transition p-3 text-center">
+          <svg class="w-7 h-7 text-gold mb-1.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+          </svg>
+          <span class="text-sm font-medium text-neutral-200">Toque para enviar ou arraste a foto</span>
+          <span class="text-xs text-neutral-500 mt-0.5">JPG, PNG ou WEBP</span>
+          <input id="imageInput" type="file" accept="image/*" class="hidden">
+        </label>
+
+        <!-- Sliders de ajuste -->
+        <div class="space-y-3 pt-1">
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-neutral-300">Zoom</span>
+              <span id="zoomVal" class="text-gold-light font-semibold">100%</span>
+            </div>
+            <input id="zoomRange" type="range" min="0.5" max="2.5" step="0.02" value="1" class="w-full">
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-neutral-300">Posição X</span>
+                <span id="posXVal" class="text-gold-light font-semibold">0</span>
+              </div>
+              <input id="posXRange" type="range" min="-400" max="400" step="5" value="0" class="w-full">
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-neutral-300">Posição Y</span>
+                <span id="posYVal" class="text-gold-light font-semibold">0</span>
+              </div>
+              <input id="posYRange" type="range" min="-400" max="400" step="5" value="0" class="w-full">
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-xs text-neutral-300">Enquadramento</span>
+            <div class="inline-flex rounded-lg bg-obsidian border border-neutral-800 p-0.5 text-xs">
+              <button id="fitCover" type="button" class="px-3 py-1 rounded-md font-semibold bg-gold/20 text-gold-light">Preencher</button>
+              <button id="fitContain" type="button" class="px-3 py-1 rounded-md font-semibold text-neutral-400 hover:text-white">Conter</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Textos e Opções em Tempo Real -->
+      <div class="bg-charcoal border border-neutral-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-3.5">
+        <h2 class="text-xs uppercase tracking-widest text-gold font-semibold">3. Textos da Oferta</h2>
+
+        <div>
+          <label for="inputTitle" class="block text-xs text-neutral-300 mb-1">Título em destaque</label>
+          <input id="inputTitle" type="text" value="FIXAÇÃO EXTRA FORTE" class="w-full bg-obsidian border border-neutral-700 focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-white outline-none transition">
+        </div>
+
+        <div>
+          <label for="inputSubtitle" class="block text-xs text-neutral-300 mb-1">Subtítulo / Descrição curta</label>
+          <input id="inputSubtitle" type="text" value="Cera Estilizadora Vision • 130g" class="w-full bg-obsidian border border-neutral-700 focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-white outline-none transition">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="inputPrice" class="block text-xs text-neutral-300 mb-1">Selo de Preço (opcional)</label>
+            <input id="inputPrice" type="text" value="R$ 25,00" placeholder="Ex.: R$ 25,00" class="w-full bg-obsidian border border-neutral-700 focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-gold-light font-semibold outline-none transition">
+          </div>
+          <div>
+            <label for="inputCta" class="block text-xs text-neutral-300 mb-1">Chamada Final (CTA)</label>
+            <input id="inputCta" type="text" value="DISPONÍVEL NO BALCÃO" class="w-full bg-obsidian border border-neutral-700 focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-white outline-none transition">
+          </div>
+        </div>
+
+        <div class="pt-2 flex flex-col gap-2.5 border-t border-neutral-800">
+          <label class="flex items-center justify-between cursor-pointer text-xs text-neutral-300">
+            <span>Mostrar rodapé com dados oficiais</span>
+            <input id="toggleFooter" type="checkbox" checked class="w-4 h-4 accent-gold rounded cursor-pointer">
+          </label>
+          <label class="flex items-center justify-between cursor-pointer text-xs text-neutral-300">
+            <span>Mostrar moldura e cantoneiras douradas</span>
+            <input id="toggleFrame" type="checkbox" checked class="w-4 h-4 accent-gold rounded cursor-pointer">
+          </label>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Coluna de Preview e Exportação (Direita no Desktop) -->
+    <section class="lg:col-span-7 xl:col-span-8 space-y-5 order-1 lg:order-2">
+
+      <!-- Moldura de Preview 16:9 -->
+      <div class="bg-charcoal border border-gold/30 rounded-2xl p-3 sm:p-4 shadow-2xl shadow-black/70">
+        <div class="flex items-center justify-between mb-2.5 px-1">
+          <span class="text-xs font-semibold uppercase tracking-widest text-gold-light">Preview Ao Vivo — TV Indoor 16:9</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-obsidian border border-gold/30 text-neutral-300">1920 × 1080 px</span>
+        </div>
+        <div class="rounded-xl overflow-hidden border border-neutral-800 bg-obsidian shadow-inner">
+          <canvas id="previewCanvas" width="1920" height="1080"></canvas>
+        </div>
+      </div>
+
+      <!-- Botões de Ação e Exportação -->
+      <div class="bg-charcoal border border-neutral-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+        <h2 class="text-xs uppercase tracking-widest text-gold font-semibold mb-3">4. Exportar para TV / Vídeo</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button id="btnDownloadPNG" type="button" class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl font-bold text-sm bg-gradient-to-r from-gold-light via-gold to-gold-dark text-obsidian hover:brightness-110 active:scale-[0.98] transition shadow-lg shadow-gold/20">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Baixar PNG (1920×1080)
+          </button>
+
+          <button id="btnDownloadJPG" type="button" class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl font-bold text-sm bg-obsidian border border-gold/60 text-gold-light hover:bg-gold/10 active:scale-[0.98] transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Baixar JPG (1920×1080)
+          </button>
+
+          <button id="btnCopyPrompt" type="button" class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl font-bold text-sm bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-white active:scale-[0.98] transition">
+            <svg class="w-5 h-5 text-gold-light" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            Copiar Prompt Vídeo (8s)
+          </button>
+        </div>
+
+        <!-- Preview rápido do prompt que será copiado -->
+        <div class="mt-4 bg-obsidian border border-neutral-800 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Prévia do prompt de vídeo (Kling / Runway / Veo / Luma)</span>
+          </div>
+          <p id="promptPreview" class="text-xs text-neutral-300 leading-relaxed"></p>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Toast de Feedback -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-full bg-gold text-obsidian font-bold text-sm shadow-2xl shadow-black/80 items-center gap-2">
+    <span id="toastText">Ação concluída!</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURAÇÃO E ESTADO GLOBAL
+    // =========================================================================
+    const canvas = document.getElementById('previewCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const state = {
+      mode: 'PRODUTO', // 'PRODUTO' | 'SERVICO'
+      image: null,
+      zoom: 1,
+      posX: 0,
+      posY: 0,
+      fit: 'cover', // 'cover' | 'contain'
+      title: 'FIXAÇÃO EXTRA FORTE',
+      subtitle: 'Cera Estilizadora Vision • 130g',
+      price: 'R$ 25,00',
+      cta: 'DISPONÍVEL NO BALCÃO',
+      showFooter: true,
+      showFrame: true
+    };
+
+    const DEFAULTS = {
+      PRODUTO: {
+        title: 'FIXAÇÃO EXTRA FORTE',
+        subtitle: 'Cera Estilizadora Vision • 130g',
+        price: 'R$ 25,00',
+        cta: 'DISPONÍVEL NO BALCÃO'
+      },
+      SERVICO: {
+        title: 'SEU VISUAL EM OUTRO NÍVEL',
+        subtitle: 'Corte Degradê • Barba • Barba Terapia',
+        price: 'COMBO R$ 60',
+        cta: 'AGENDE SEU HORÁRIO'
+      }
+    };
+
+    const FOOTER_TEXT = "IVAN'S BARBERSHOP  |  (45) 99963-0632  |  ivans-site.vercel.app  |  Av. Marechal Lott, 611 — Centro, Cafelândia - PR  |  Seg–Sex 08:30–21:00  |  Sáb 08:00–19:00";
+
+    // Elementos de interface
+    const btnModeProduto = document.getElementById('btnModeProduto');
+    const btnModeServico = document.getElementById('btnModeServico');
+    const dropZone = document.getElementById('dropZone');
+    const imageInput = document.getElementById('imageInput');
+    const btnResetPhoto = document.getElementById('btnResetPhoto');
+    const zoomRange = document.getElementById('zoomRange');
+    const posXRange = document.getElementById('posXRange');
+    const posYRange = document.getElementById('posYRange');
+    const zoomVal = document.getElementById('zoomVal');
+    const posXVal = document.getElementById('posXVal');
+    const posYVal = document.getElementById('posYVal');
+    const fitCover = document.getElementById('fitCover');
+    const fitContain = document.getElementById('fitContain');
+    const inputTitle = document.getElementById('inputTitle');
+    const inputSubtitle = document.getElementById('inputSubtitle');
+    const inputPrice = document.getElementById('inputPrice');
+    const inputCta = document.getElementById('inputCta');
+    const toggleFooter = document.getElementById('toggleFooter');
+    const toggleFrame = document.getElementById('toggleFrame');
+    const btnDownloadPNG = document.getElementById('btnDownloadPNG');
+    const btnDownloadJPG = document.getElementById('btnDownloadJPG');
+    const btnCopyPrompt = document.getElementById('btnCopyPrompt');
+    const promptPreview = document.getElementById('promptPreview');
+    const toast = document.getElementById('toast');
+    const toastText = document.getElementById('toastText');
+
+    // =========================================================================
+    // FUNÇÕES UTILITÁRIAS
+    // =========================================================================
+    let toastTimer;
+    function showToast(msg) {
+      toastText.textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex', 'toast-active');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex', 'toast-active');
+      }, 2400);
+    }
+
+    function buildVideoPrompt() {
+      const tipo = state.mode === 'PRODUTO' ? 'produto de barbearia' : 'serviço de barbearia';
+      const precoInfo = state.price.trim() ? ` com destaque visual para "${state.price.trim()}"` : '';
+      return `Anime esta foto de ${tipo} (${state.title.trim() || 'Ivan\'s BarberShop'}) em um comercial cinematográfico de 8 segundos, proporção horizontal 16:9, em preto fosco e dourado metálico, para rodar em loop silencioso na TV indoor da Ivan's BarberShop. Movimento de câmera: aproximação lenta e suave (slow push-in) com leve efeito parallax dando profundidade${precoInfo}. Mantenha a foto original fiel e nítida, sem distorções. Atmosfera: reflexos metálicos sutis em dourado deslizando pelas bordas e partículas discretas de luz dourada ao fundo. Ritmo elegante, estável e profissional.`;
+    }
+
+    function updatePromptPreview() {
+      promptPreview.textContent = buildVideoPrompt();
+    }
+
+    // Quebra de linha automática para textos longos no Canvas
+    function wrapText(context, text, x, y, maxWidth, lineHeight, maxLines = 3) {
+      const words = text.split(' ');
+      let line = '';
+      let lines = [];
+
+      for (let n = 0; n < words.length; n++) {
+        const testLine = line + words[n] + ' ';
+        const metrics = context.measureText(testLine);
+        if (metrics.width > maxWidth && n > 0) {
+          lines.push(line.trim());
+          line = words[n] + ' ';
+        } else {
+          line = testLine;
+        }
+      }
+      lines.push(line.trim());
+
+      if (lines.length > maxLines) {
+        lines = lines.slice(0, maxLines);
+        lines[maxLines - 1] = lines[maxLines - 1].replace(/\s*$/, '...');
+      }
+
+      lines.forEach((l, i) => {
+        context.fillText(l, x, y + i * lineHeight);
+      });
+      return y + lines.length * lineHeight;
+    }
+
+    // Desenha retângulo com cantos arredondados
+    function drawRoundedRect(context, x, y, width, height, radius) {
+      context.beginPath();
+      context.moveTo(x + radius, y);
+      context.lineTo(x + width - radius, y);
+      context.quadraticCurveTo(x + width, y, x + width, y + radius);
+      context.lineTo(x + width, y + height - radius);
+      context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      context.lineTo(x + radius, y + height);
+      context.quadraticCurveTo(x, y + height, x, y + height - radius);
+      context.lineTo(x, y + radius);
+      context.quadraticCurveTo(x, y, x + radius, y);
+      context.closePath();
+    }
+
+    // =========================================================================
+    // ARTE DE EXEMPLO PRÉ-CARREGADA (QUANDO NÃO HÁ FOTO ENVIADA)
+    // =========================================================================
+    function drawDefaultArtwork(w, h) {
+      // Halo dourado suave atrás da peça ilustrativa à direita
+      const glow = ctx.createRadialGradient(w * 0.75, h * 0.48, 30, w * 0.75, h * 0.48, 420);
+      glow.addColorStop(0, 'rgba(212, 175, 55, 0.28)');
+      glow.addColorStop(0.5, 'rgba(212, 175, 55, 0.08)');
+      glow.addColorStop(1, 'rgba(10, 10, 10, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(w * 0.35, 0, w * 0.65, h);
+
+      // Base/pedestal circular escuro
+      ctx.save();
+      ctx.translate(w * 0.75, h * 0.74);
+      ctx.scale(1, 0.22);
+      const pedGrad = ctx.createRadialGradient(0, 0, 20, 0, 0, 290);
+      pedGrad.addColorStop(0, '#2A2414');
+      pedGrad.addColorStop(0.7, '#111111');
+      pedGrad.addColorStop(1, '#0A0A0A');
+      ctx.fillStyle = pedGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 290, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(212, 175, 55, 0.55)';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.restore();
+
+      // Ilustração estilizada de pote (modo PRODUTO) ou emblema de barbearia (modo SERVIÇO)
+      ctx.save();
+      ctx.translate(w * 0.75 + state.posX * 0.4, h * 0.46 + state.posY * 0.4);
+      ctx.scale(state.zoom, state.zoom);
+
+      if (state.mode === 'PRODUTO') {
+        // Círculo externo do pote de cera/pomada exemplo
+        const potGrad = ctx.createLinearGradient(-190, -190, 190, 190);
+        potGrad.addColorStop(0, '#1E1E1E');
+        potGrad.addColorStop(0.5, '#0F0F0F');
+        potGrad.addColorStop(1, '#1A160B');
+        ctx.fillStyle = potGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 210, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Aro dourado metálico
+        const ringGrad = ctx.createLinearGradient(-210, -210, 210, 210);
+        ringGrad.addColorStop(0, '#F5D77F');
+        ringGrad.addColorStop(0.5, '#D4AF37');
+        ringGrad.addColorStop(1, '#9E7B1C');
+        ctx.strokeStyle = ringGrad;
+        ctx.lineWidth = 10;
+        ctx.stroke();
+
+        // Aro interno tracejado
+        ctx.setLineDash([14, 10]);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(245, 215, 127, 0.5)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 172, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Textos internos ilustrativos
+        ctx.fillStyle = '#F5D77F';
+        ctx.textAlign = 'center';
+        ctx.font = '700 28px "Cinzel", serif';
+        ctx.fillText("IVAN'S", 0, -45);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '900 42px "Inter", sans-serif';
+        ctx.fillText('SUA FOTO', 0, 15);
+        ctx.fillStyle = '#D4AF37';
+        ctx.font = '600 24px "Inter", sans-serif';
+        ctx.fillText('AQUI • 130G', 0, 62);
+      } else {
+        // Emblema geométrico de luxo para modo SERVIÇO
+        ctx.strokeStyle = '#D4AF37';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(0, 0, 210, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(20, 20, 20, 0.9)';
+        ctx.fill();
+
+        ctx.fillStyle = '#F5D77F';
+        ctx.textAlign = 'center';
+        ctx.font = '700 30px "Cinzel", serif';
+        ctx.fillText('CORTE & BARBA', 0, -35);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '900 42px "Inter", sans-serif';
+        ctx.fillText('SUA FOTO', 0, 20);
+        ctx.fillStyle = '#D4AF37';
+        ctx.font = '600 22px "Inter", sans-serif';
+        ctx.fillText('EXEMPLO DE SERVIÇO', 0, 68);
+      }
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // RENDERIZAÇÃO PRINCIPAL DO CANVAS (1920x1080)
+    // =========================================================================
+    function renderCanvas() {
+      const w = canvas.width;
+      const h = canvas.height;
+
+      // 1. Fundo preto fosco com degradê radial sutil
+      const bgGrad = ctx.createRadialGradient(w * 0.65, h * 0.45, 100, w * 0.5, h * 0.5, w * 0.78);
+      bgGrad.addColorStop(0, '#1B170E');
+      bgGrad.addColorStop(0.55, '#0F0F0F');
+      bgGrad.addColorStop(1, '#070707');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // 2. Foto enviada (ou arte de exemplo) posicionada à direita
+      if (state.image) {
+        ctx.save();
+        const areaX = w * 0.34;
+        const areaW = w * 0.66;
+        ctx.beginPath();
+        ctx.rect(areaX, 0, areaW, h);
+        ctx.clip();
+
+        const img = state.image;
+        const imgRatio = img.width / img.height;
+        const areaRatio = areaW / h;
+        let drawW, drawH;
+
+        if (state.fit === 'cover') {
+          if (imgRatio > areaRatio) {
+            drawH = h;
+            drawW = drawH * imgRatio;
+          } else {
+            drawW = areaW;
+            drawH = drawW / imgRatio;
+          }
+        } else {
+          if (imgRatio > areaRatio) {
+            drawW = areaW * 0.92;
+            drawH = drawW / imgRatio;
+          } else {
+            drawH = h * 0.88;
+            drawW = drawH * imgRatio;
+          }
+        }
+
+        drawW *= state.zoom;
+        drawH *= state.zoom;
+
+        const drawX = areaX + (areaW - drawW) / 2 + state.posX;
+        const drawY = (h - drawH) / 2 + state.posY;
+
+        ctx.drawImage(img, drawX, drawY, drawW, drawH);
+        ctx.restore();
+      } else {
+        drawDefaultArtwork(w, h);
+      }
+
+      // 3. Transição suave em degradê escuro da esquerda para a direita
+      // (garante leitura perfeita do texto à distância na TV)
+      const fadeLeft = ctx.createLinearGradient(0, 0, w * 0.72, 0);
+      fadeLeft.addColorStop(0, '#0A0A0A');
+      fadeLeft.addColorStop(0.45, 'rgba(10, 10, 10, 0.96)');
+      fadeLeft.addColorStop(0.68, 'rgba(10, 10, 10, 0.72)');
+      fadeLeft.addColorStop(1, 'rgba(10, 10, 10, 0)');
+      ctx.fillStyle = fadeLeft;
+      ctx.fillRect(0, 0, w, h);
+
+      // Escurecimento sutil na base para o rodapé
+      if (state.showFooter) {
+        const fadeBottom = ctx.createLinearGradient(0, h - 180, 0, h);
+        fadeBottom.addColorStop(0, 'rgba(10, 10, 10, 0)');
+        fadeBottom.addColorStop(1, 'rgba(7, 7, 7, 0.95)');
+        ctx.fillStyle = fadeBottom;
+        ctx.fillRect(0, h - 180, w, 180);
+      }
+
+      // 4. Linhas geométricas finas e cantoneiras de luxo em dourado metálico
+      if (state.showFrame) {
+        const goldGrad = ctx.createLinearGradient(0, 0, w, h);
+        goldGrad.addColorStop(0, '#F5D77F');
+        goldGrad.addColorStop(0.5, '#D4AF37');
+        goldGrad.addColorStop(1, '#9E7B1C');
+
+        // Moldura fina externa
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(42, 42, w - 84, h - 84);
+
+        // Cantoneiras de luxo
+        const cLen = 78;
+        ctx.strokeStyle = goldGrad;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        // Superior esquerdo
+        ctx.moveTo(42, 42 + cLen); ctx.lineTo(42, 42); ctx.lineTo(42 + cLen, 42);
+        // Superior direito
+        ctx.moveTo(w - 42 - cLen, 42); ctx.lineTo(w - 42, 42); ctx.lineTo(w - 42, 42 + cLen);
+        // Inferior esquerdo
+        ctx.moveTo(42, h - 42 - cLen); ctx.lineTo(42, h - 42); ctx.lineTo(42 + cLen, h - 42);
+        // Inferior direito
+        ctx.moveTo(w - 42 - cLen, h - 42); ctx.lineTo(w - 42, h - 42); ctx.lineTo(w - 42, h - 42 - cLen);
+        ctx.stroke();
+
+        // Linha diagonal minimalista no topo esquerdo
+        ctx.strokeStyle = 'rgba(245, 215, 127, 0.2)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(110, 185);
+        ctx.lineTo(520, 185);
+        ctx.stroke();
+      }
+
+      // 5. Selo superior "BARBERSHOP IVAN'S • ESTD 2024"
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#D4AF37';
+      ctx.font = '700 28px "Cinzel", serif';
+      ctx.fillText("BARBERSHOP IVAN'S  •  ESTD 2024", 110, 152);
+      ctx.restore();
+
+      // 6. Bloco de texto principal (esquerda)
+      const contentX = 110;
+      const maxTextW = 900;
+
+      // Badge do modo (PRODUTO / SERVIÇO)
+      ctx.save();
+      const modeLabel = state.mode === 'PRODUTO' ? 'PRODUTO EM DESTAQUE' : 'SERVIÇO PREMIUM';
+      ctx.font = '800 22px "Inter", sans-serif';
+      const badgeW = ctx.measureText(modeLabel).width + 48;
+      drawRoundedRect(ctx, contentX, 232, badgeW, 50, 25);
+      ctx.fillStyle = 'rgba(212, 175, 55, 0.16)';
+      ctx.fill();
+      ctx.strokeStyle = '#D4AF37';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#F5D77F';
+      ctx.textAlign = 'left';
+      ctx.fillText(modeLabel, contentX + 24, 265);
+      ctx.restore();
+
+      // Título principal em branco nítido
+      ctx.save();
+      const titleText = (state.title.trim() || "SEU VISUAL EM OUTRO NÍVEL").toUpperCase();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 84px "Inter", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+      ctx.shadowBlur = 18;
+      let nextY = wrapText(ctx, titleText, contentX, 385, maxTextW, 94, 3);
+      ctx.restore();
+
+      // Subtítulo
+      ctx.save();
+      const subText = state.subtitle.trim() || '';
+      if (subText) {
+        ctx.fillStyle = '#E5E5E5';
+        ctx.font = '500 38px "Inter", sans-serif';
+        ctx.textAlign = 'left';
+        nextY = wrapText(ctx, subText, contentX, nextY + 26, maxTextW, 48, 2);
+      }
+      ctx.restore();
+
+      // Selo de preço / oferta (opcional) + Botão de Chamada (CTA)
+      const ctaRowY = Math.min(nextY + 62, 760);
+      let currentX = contentX;
+
+      if (state.price.trim()) {
+        ctx.save();
+        const priceStr = state.price.trim().toUpperCase();
+        ctx.font = '900 48px "Inter", sans-serif';
+        const priceW = ctx.measureText(priceStr).width + 64;
+        const priceH = 88;
+        drawRoundedRect(ctx, currentX, ctaRowY, priceW, priceH, 18);
+        const priceGrad = ctx.createLinearGradient(currentX, ctaRowY, currentX + priceW, ctaRowY + priceH);
+        priceGrad.addColorStop(0, '#F5D77F');
+        priceGrad.addColorStop(0.5, '#D4AF37');
+        priceGrad.addColorStop(1, '#B38E25');
+        ctx.fillStyle = priceGrad;
+        ctx.fill();
+
+        ctx.fillStyle = '#0A0A0A';
+        ctx.textAlign = 'left';
+        ctx.fillText(priceStr, currentX + 32, ctaRowY + 61);
+        ctx.restore();
+        currentX += priceW + 26;
+      }
+
+      if (state.cta.trim()) {
+        ctx.save();
+        const ctaStr = state.cta.trim().toUpperCase();
+        ctx.font = '800 30px "Inter", sans-serif';
+        const ctaW = ctx.measureText(ctaStr).width + 60;
+        const ctaH = 88;
+        drawRoundedRect(ctx, currentX, ctaRowY, ctaW, ctaH, 18);
+        ctx.fillStyle = 'rgba(20, 20, 20, 0.88)';
+        ctx.fill();
+        ctx.strokeStyle = '#D4AF37';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = '#F5D77F';
+        ctx.textAlign = 'left';
+        ctx.fillText(ctaStr, currentX + 30, ctaRowY + 55);
+        ctx.restore();
+      }
+
+      // 7. Rodapé discreto e legível com dados oficiais
+      if (state.showFooter) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.32)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(110, h - 118);
+        ctx.lineTo(w - 110, h - 118);
+        ctx.stroke();
+
+        ctx.fillStyle = '#D4AF37';
+        ctx.font = '600 22px "Inter", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(FOOTER_TEXT, w / 2, h - 76);
+        ctx.restore();
+      }
+
+      updatePromptPreview();
+    }
+
+    // =========================================================================
+    // EVENTOS E INTERAÇÕES
+    // =========================================================================
+    function setMode(newMode) {
+      state.mode = newMode;
+      const d = DEFAULTS[newMode];
+      state.title = d.title;
+      state.subtitle = d.subtitle;
+      state.price = d.price;
+      state.cta = d.cta;
+
+      inputTitle.value = d.title;
+      inputSubtitle.value = d.subtitle;
+      inputPrice.value = d.price;
+      inputCta.value = d.cta;
+
+      if (newMode === 'PRODUTO') {
+        btnModeProduto.className = 'py-2.5 px-3 rounded-lg text-sm font-bold transition-all bg-gradient-to-r from-gold-light to-gold text-obsidian shadow';
+        btnModeServico.className = 'py-2.5 px-3 rounded-lg text-sm font-semibold transition-all text-neutral-300 hover:text-white';
+      } else {
+        btnModeServico.className = 'py-2.5 px-3 rounded-lg text-sm font-bold transition-all bg-gradient-to-r from-gold-light to-gold text-obsidian shadow';
+        btnModeProduto.className = 'py-2.5 px-3 rounded-lg text-sm font-semibold transition-all text-neutral-300 hover:text-white';
+      }
+      renderCanvas();
+    }
+
+    btnModeProduto.addEventListener('click', () => setMode('PRODUTO'));
+    btnModeServico.addEventListener('click', () => setMode('SERVICO'));
+
+    function loadImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('Selecione um arquivo de imagem válido.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          state.image = img;
+          state.zoom = 1;
+          state.posX = 0;
+          state.posY = 0;
+          zoomRange.value = 1;
+          posXRange.value = 0;
+          posYRange.value = 0;
+          zoomVal.textContent = '100%';
+          posXVal.textContent = '0';
+          posYVal.textContent = '0';
+          btnResetPhoto.classList.remove('hidden');
+          renderCanvas();
+          showToast('Foto carregada com sucesso!');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    imageInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        loadImageFile(e.target.files[0]);
+      }
+    });
+
+    // Arrastar e soltar (Drag & Drop)
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-gold', 'bg-gold/10');
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('border-gold', 'bg-gold/10');
+    });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-gold', 'bg-gold/10');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        loadImageFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    btnResetPhoto.addEventListener('click', () => {
+      state.image = null;
+      imageInput.value = '';
+      btnResetPhoto.classList.add('hidden');
+      renderCanvas();
+      showToast('Foto removida. Exemplo restaurado.');
+    });
+
+    // Sliders
+    zoomRange.addEventListener('input', (e) => {
+      state.zoom = parseFloat(e.target.value);
+      zoomVal.textContent = Math.round(state.zoom * 100) + '%';
+      renderCanvas();
+    });
+    posXRange.addEventListener('input', (e) => {
+      state.posX = parseInt(e.target.value, 10);
+      posXVal.textContent = state.posX;
+      renderCanvas();
+    });
+    posYRange.addEventListener('input', (e) => {
+      state.posY = parseInt(e.target.value, 10);
+      posYVal.textContent = state.posY;
+      renderCanvas();
+    });
+
+    // Enquadramento
+    fitCover.addEventListener('click', () => {
+      state.fit = 'cover';
+      fitCover.className = 'px-3 py-1 rounded-md font-semibold bg-gold/20 text-gold-light';
+      fitContain.className = 'px-3 py-1 rounded-md font-semibold text-neutral-400 hover:text-white';
+      renderCanvas();
+    });
+    fitContain.addEventListener('click', () => {
+      state.fit = 'contain';
+      fitContain.className = 'px-3 py-1 rounded-md font-semibold bg-gold/20 text-gold-light';
+      fitCover.className = 'px-3 py-1 rounded-md font-semibold text-neutral-400 hover:text-white';
+      renderCanvas();
+    });
+
+    // Campos de texto
+    inputTitle.addEventListener('input', (e) => { state.title = e.target.value; renderCanvas(); });
+    inputSubtitle.addEventListener('input', (e) => { state.subtitle = e.target.value; renderCanvas(); });
+    inputPrice.addEventListener('input', (e) => { state.price = e.target.value; renderCanvas(); });
+    inputCta.addEventListener('input', (e) => { state.cta = e.target.value; renderCanvas(); });
+    toggleFooter.addEventListener('change', (e) => { state.showFooter = e.target.checked; renderCanvas(); });
+    toggleFrame.addEventListener('change', (e) => { state.showFrame = e.target.checked; renderCanvas(); });
+
+    // Download PNG e JPG
+    function downloadImage(format) {
+      try {
+        const mime = format === 'jpg' ? 'image/jpeg' : 'image/png';
+        const dataUrl = canvas.toDataURL(mime, 0.95);
+        const safeName = (state.title || 'arte-ivans').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const link = document.createElement('a');
+        link.download = `ivans-barbershop-${safeName || 'tv'}.${format}`;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast(`Download ${format.toUpperCase()} iniciado!`);
+      } catch (err) {
+        showToast('Erro ao exportar imagem.');
+      }
+    }
+
+    btnDownloadPNG.addEventListener('click', () => downloadImage('png'));
+    btnDownloadJPG.addEventListener('click', () => downloadImage('jpg'));
+
+    // Copiar prompt de vídeo (compatível com iFrame via execCommand)
+    btnCopyPrompt.addEventListener('click', () => {
+      const text = buildVideoPrompt();
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Prompt de vídeo copiado!');
+      } catch (err) {
+        showToast('Não foi possível copiar automaticamente.');
+      }
+      document.body.removeChild(textarea);
+    });
+
+    // Inicialização ao carregar a página e fontes
+    window.addEventListener('load', () => {
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => renderCanvas());
+      } else {
+        renderCanvas();
+      }
+    });
+    renderCanvas();
+  </script>
+</body>
+</html>
+```
