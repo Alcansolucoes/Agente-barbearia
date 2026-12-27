@@ -1,0 +1,35 @@
+name: Atualizar playlist
+
+on:
+  push:
+    branches: [main]
+    paths: ['midia/**', '.github/workflows/playlist.yml', '.github/scripts/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: playlist
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 -I .github/scripts/atualiza_playlist.py
+      - name: Salvar e publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet -- playlist.json && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Atualiza a playlist com a pasta midia" playlist.json
+          git push
+          # Commits feitos pelo Actions não disparam o Pages sozinhos.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
