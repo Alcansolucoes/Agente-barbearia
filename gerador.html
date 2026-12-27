@@ -203,6 +203,13 @@
           </div>
         </div>
 
+        <div class="pt-2 border-t border-neutral-800">
+          <button id="btnIA" type="button" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-sm bg-neutral-800 hover:bg-neutral-700 border border-gold/50 text-gold-light active:scale-[0.98] transition disabled:opacity-50">
+            ✨ Preencher com IA (usa a foto)
+          </button>
+          <p class="text-[11px] text-neutral-500 mt-1.5">A IA sugere título, subtítulo e chamada. Você pode editar depois.</p>
+        </div>
+
         <div class="pt-2 flex flex-col gap-2.5 border-t border-neutral-800">
           <label class="flex items-center justify-between cursor-pointer text-xs text-neutral-300">
             <span>Mostrar rodapé com dados oficiais</span>
@@ -336,6 +343,9 @@
     const btnDownloadPNG = document.getElementById('btnDownloadPNG');
     const btnDownloadJPG = document.getElementById('btnDownloadJPG');
     const btnCopyPrompt = document.getElementById('btnCopyPrompt');
+    const btnIA = document.getElementById('btnIA');
+    const inputCtaRef = inputCta;
+    const API_IA = 'https://ivans-ia-api.vercel.app/api/gerar';
     const promptPreview = document.getElementById('promptPreview');
     const toast = document.getElementById('toast');
     const toastText = document.getElementById('toastText');
@@ -900,6 +910,52 @@
       }
       document.body.removeChild(textarea);
     });
+
+    // Preencher textos com IA a partir da foto (chave fica no servidor)
+    async function preencherComIA() {
+      if (!state.image) {
+        showToast('Envie uma foto primeiro.');
+        return;
+      }
+      btnIA.disabled = true;
+      btnIA.textContent = 'Analisando a foto...';
+      try {
+        // Reduz a foto antes de enviar para ficar leve.
+        const escala = Math.min(1, 1024 / Math.max(state.image.width, state.image.height));
+        const mini = document.createElement('canvas');
+        mini.width = Math.round(state.image.width * escala);
+        mini.height = Math.round(state.image.height * escala);
+        mini.getContext('2d').drawImage(state.image, 0, 0, mini.width, mini.height);
+
+        const resposta = await fetch(API_IA, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imagemBase64: mini.toDataURL('image/jpeg', 0.85),
+            mimeType: 'image/jpeg',
+            preco: state.price,
+            modo: state.mode
+          })
+        });
+        const dados = await resposta.json().catch(() => ({}));
+        if (!resposta.ok) throw new Error(dados.erro || 'A IA não respondeu.');
+
+        state.title = dados.titulo || state.title;
+        state.subtitle = dados.subtitulo || state.subtitle;
+        state.cta = dados.chamada || state.cta;
+        inputTitle.value = state.title;
+        inputSubtitle.value = state.subtitle;
+        inputCtaRef.value = state.cta;
+        renderCanvas();
+        showToast('Textos sugeridos pela IA!');
+      } catch (err) {
+        showToast(err.message || 'Não foi possível usar a IA.');
+      } finally {
+        btnIA.disabled = false;
+        btnIA.textContent = '✨ Preencher com IA (usa a foto)';
+      }
+    }
+    btnIA.addEventListener('click', preencherComIA);
 
     // Inicialização ao carregar a página e fontes
     window.addEventListener('load', () => {
