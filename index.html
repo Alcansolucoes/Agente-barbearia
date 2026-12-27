@@ -176,8 +176,17 @@
       gap: 22px;
     }
 
+    .grid-layout > * { min-width: 0; }
+
     @media (max-width: 900px) {
-      .grid-layout { grid-template-columns: 1fr; }
+      .grid-layout { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    @media (max-width: 560px) {
+      .slide-item { flex-direction: column; align-items: stretch; }
+      .slide-controls .btn { flex: 1; justify-content: center; min-height: 40px; }
+      .form-row { grid-template-columns: minmax(0, 1fr) !important; }
+      .slide-meta p { overflow-wrap: anywhere; }
     }
 
     .panel {
@@ -236,6 +245,7 @@
     }
 
     .slide-item {
+      flex-shrink: 0;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -1019,13 +1029,40 @@
     function nextSlide() { showTvSlide(tvIndex + 1); }
     function prevSlide() { showTvSlide(tvIndex - 1); }
 
+    /* ================= PLAYLIST PUBLICADA (playlist.json) ================= */
+    const PUBLISHED_KEY = STORAGE_KEY + '_publicada';
+
+    // Aplica o playlist.json do GitHub quando ele muda. Edições locais valem até a próxima publicação.
+    async function syncPublished() {
+      try {
+        const res = await fetch('./playlist.json', { cache: 'no-store' });
+        if (!res.ok) return false;
+        const data = await res.json();
+        if (!Array.isArray(data.slides) || !data.slides.length) return false;
+        const version = JSON.stringify(data);
+        if (localStorage.getItem(PUBLISHED_KEY) === version) return false;
+        const previous = localStorage.getItem(STORAGE_KEY);
+        if (previous) localStorage.setItem(STORAGE_KEY + '_backup', previous);
+        state = { settings: { ...DEFAULT_STATE.settings, ...data.settings }, slides: data.slides };
+        persist();
+        localStorage.setItem(PUBLISHED_KEY, version);
+        return true;
+      } catch {
+        return false; // sem internet: segue com a playlist salva no aparelho
+      }
+    }
+
     /* ================= INIT ================= */
     const params = new URLSearchParams(window.location.search);
-    if (params.get('modo') === 'tv') {
-      startTvMode();
-    } else {
-      renderAdmin();
-    }
+    syncPublished().then(() => {
+      if (params.get('modo') === 'tv') {
+        startTvMode();
+        // A cada 5 minutos a TV procura uma playlist nova.
+        setInterval(async () => { if (await syncPublished()) location.reload(); }, 5 * 60 * 1000);
+      } else {
+        renderAdmin();
+      }
+    });
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});

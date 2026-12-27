@@ -1,5 +1,5 @@
 // Rede primeiro; usa o cache quando a TV estiver sem internet.
-const CACHE = 'midia-tv-v3';
+const CACHE = 'midia-tv-v4';
 const ARQUIVOS = ['./', './index.html', './manifest.json', './icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -16,7 +16,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     fetch(req)
       .then((res) => {
-        if (res.ok) {
+        if (res.status === 200) {
           const copia = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copia));
         }
