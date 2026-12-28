@@ -11,16 +11,50 @@ const MAX_CARACTERES_BASE64 = 2_000_000; // ~1,5 MB de imagem
 const LIMITE_POR_MINUTO = 10; // por instância da função; ajuda a conter abuso
 const JANELA_LIMITE_MS = 60_000;
 const MAX_IPS_EM_MEMORIA = 1_000;
-const TIMEOUT_GEMINI_MS = 20_000;
+const TIMEOUT_GEMINI_MS = 30_000;
+const MAX_OPCOES = 3;
+const MAX_FONTES = 5;
 
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
-    titulo: { type: 'STRING' },
-    subtitulo: { type: 'STRING' },
-    chamada: { type: 'STRING' },
+    opcoes: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          estilo: { type: 'STRING' },
+          titulo: { type: 'STRING' },
+          subtitulo: { type: 'STRING' },
+          chamada: { type: 'STRING' },
+        },
+        required: ['estilo', 'titulo', 'subtitulo', 'chamada'],
+      },
+    },
+    promptsVideo: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          estilo: { type: 'STRING' },
+          prompt: { type: 'STRING' },
+        },
+        required: ['estilo', 'prompt'],
+      },
+    },
+    promptsImagem: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          estilo: { type: 'STRING' },
+          prompt: { type: 'STRING' },
+        },
+        required: ['estilo', 'prompt'],
+      },
+    },
   },
-  required: ['titulo', 'subtitulo', 'chamada'],
+  required: ['opcoes', 'promptsVideo', 'promptsImagem'],
 };
 
 const pedidosPorIp = new Map();
@@ -78,15 +112,38 @@ function limparPreco(valor) {
   return limpar(valor, 40).replace(/["'`\\]/g, '').trim();
 }
 
-function montarPrompt(preco, modo) {
+function montarPrompt(preco, modo, pesquisar) {
   const tipo = String(modo || '').toUpperCase() === 'SERVICO' ? 'serviço' : 'produto';
   const precoTxt = preco ? ` O selo de preço informado é: ${preco}.` : '';
+  const instrucaoBusca = pesquisar
+    ? 'Se conseguir identificar marca/nome na foto, pesquise no Google características reais, benefícios e diferenciais antes de escrever. Não invente dados que não encontrar.'
+    : 'Baseie-se no que está visível na foto, sem inventar especificações.';
+  const precoPrompt = preco ? ` mantendo destaque visual discreto para ${preco}` : '';
+
   return `Você é o diretor criativo da Ivan's BarberShop (Cafelândia - PR), uma barbearia.
-Analise a foto de um ${tipo} e responda APENAS com JSON válido, sem texto extra, com os campos:
+Analise a foto de um ${tipo}. ${instrucaoBusca}
+Responda APENAS com JSON válido contendo exatamente 3 variações nos estilos "Luxo", "Comercial" e "Minimalista":
 {
-  "titulo": "título curto, até 4 palavras, em MAIÚSCULAS",
-  "subtitulo": "descrição curta, até 8 palavras",
-  "chamada": "chamada final curta, até 4 palavras, em MAIÚSCULAS"
+  "opcoes": [
+    {
+      "estilo": "Luxo | Comercial | Minimalista",
+      "titulo": "título curto, até 4 palavras, em MAIÚSCULAS",
+      "subtitulo": "descrição curta, até 8 palavras",
+      "chamada": "chamada final curta, até 4 palavras, em MAIÚSCULAS"
+    }
+  ],
+  "promptsVideo": [
+    {
+      "estilo": "Luxo | Comercial | Minimalista",
+      "prompt": "prompt em português para vídeo 8s 16:9 em loop silencioso de TV indoor (Kling/Runway/Veo/Luma), mantendo a foto fiel${precoPrompt}"
+    }
+  ],
+  "promptsImagem": [
+    {
+      "estilo": "Luxo | Comercial | Minimalista",
+      "prompt": "prompt em português para arte publicitária 16:9 em preto fosco e dourado metálico mantendo o ${tipo} fiel${precoPrompt}"
+    }
+  ]
 }
 Use português do Brasil. Não invente preços nem promessas.${precoTxt}`;
 }
@@ -137,6 +194,73 @@ function extrairTextoResposta(dados) {
     .join('');
 }
 
+function extrairFontes(dados) {
+  const chunks = dados?.candidates?.[0]?.groundingMetadata?.groundingChunks;
+  if (!Array.isArray(chunks)) return [];
+
+  const vistos = new Set();
+  const fontes = [];
+  for (const chunk of chunks) {
+    const uri = typeof chunk?.web?.uri === 'string' ? chunk.web.uri.trim() : '';
+    if (!uri || vistos.has(uri)) continue;
+    try {
+      const parsed = new URL(uri);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') continue;
+      vistos.add(uri);
+      fontes.push({
+        titulo: limpar(chunk?.web?.title || parsed.hostname, 60),
+        url: uri,
+      });
+      if (fontes.length >= MAX_FONTES) break;
+    } catch {
+      continue;
+    }
+  }
+  return fontes;
+}
+
+function normalizarOpcoes(lista, fallback) {
+  const padroes = ['Luxo', 'Comercial', 'Minimalista'];
+  if (Array.isArray(lista) && lista.length > 0) {
+    const validas = lista
+      .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+      .slice(0, MAX_OPCOES)
+      .map((item, idx) => ({
+        estilo: limpar(item.estilo || padroes[idx] || `Opção ${idx + 1}`, 24),
+        titulo: limpar(item.titulo, 40).toUpperCase(),
+        subtitulo: limpar(item.subtitulo, 80),
+        chamada: limpar(item.chamada, 40).toUpperCase(),
+      }))
+      .filter((item) => item.titulo || item.subtitulo || item.chamada);
+
+    if (validas.length > 0) return validas;
+  }
+
+  if (fallback && (fallback.titulo || fallback.subtitulo || fallback.chamada)) {
+    return [{
+      estilo: 'Padrão',
+      titulo: limpar(fallback.titulo, 40).toUpperCase(),
+      subtitulo: limpar(fallback.subtitulo, 80),
+      chamada: limpar(fallback.chamada, 40).toUpperCase(),
+    }];
+  }
+
+  return [];
+}
+
+function normalizarPrompts(lista) {
+  if (!Array.isArray(lista)) return [];
+  const padroes = ['Luxo', 'Comercial', 'Minimalista'];
+  return lista
+    .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+    .slice(0, MAX_OPCOES)
+    .map((item, idx) => ({
+      estilo: limpar(item.estilo || padroes[idx] || `Opção ${idx + 1}`, 24),
+      prompt: limpar(item.prompt, 600),
+    }))
+    .filter((item) => item.prompt);
+}
+
 async function lerErroGemini(resposta) {
   try {
     const corpo = await resposta.text();
@@ -150,6 +274,31 @@ async function lerErroGemini(resposta) {
   } catch {
     return '';
   }
+}
+
+async function chamarGemini({ chave, prompt, imagem, comBusca }) {
+  const payload = {
+    contents: [{
+      parts: [
+        { text: prompt },
+        { inline_data: { mime_type: imagem.mimeType, data: imagem.data } },
+      ],
+    }],
+    generationConfig: {
+      responseMimeType: 'application/json',
+      responseSchema: RESPONSE_SCHEMA,
+    },
+  };
+  if (comBusca) {
+    payload.tools = [{ google_search: {} }];
+  }
+
+  return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
+    signal: AbortSignal.timeout(TIMEOUT_GEMINI_MS),
+    body: JSON.stringify(payload),
+  });
 }
 
 export default async function handler(req, res) {
@@ -180,24 +329,29 @@ export default async function handler(req, res) {
     return res.status(imagem.status).json({ erro: imagem.erro });
   }
 
+  const preco = limparPreco(corpo.preco);
+  const pesquisar = corpo.pesquisar === true;
+
   try {
-    const resposta = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
-      signal: AbortSignal.timeout(TIMEOUT_GEMINI_MS),
-      body: JSON.stringify({
-        contents: [{
-          parts: [
-            { text: montarPrompt(limparPreco(corpo.preco), corpo.modo) },
-            { inline_data: { mime_type: imagem.mimeType, data: imagem.data } },
-          ],
-        }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: RESPONSE_SCHEMA,
-        },
-      }),
+    let usouBusca = pesquisar;
+    let resposta = await chamarGemini({
+      chave,
+      prompt: montarPrompt(preco, corpo.modo, pesquisar),
+      imagem,
+      comBusca: pesquisar,
     });
+
+    if (!resposta.ok && pesquisar && resposta.status !== 429 && resposta.status !== 401 && resposta.status !== 403) {
+      const detalheBusca = await lerErroGemini(resposta);
+      console.error('Busca Google indisponível, tentando sem busca', resposta.status, detalheBusca);
+      usouBusca = false;
+      resposta = await chamarGemini({
+        chave,
+        prompt: montarPrompt(preco, corpo.modo, false),
+        imagem,
+        comBusca: false,
+      });
+    }
 
     if (!resposta.ok) {
       const detalhe = await lerErroGemini(resposta);
@@ -225,10 +379,25 @@ export default async function handler(req, res) {
       return res.status(502).json({ erro: 'A IA devolveu uma resposta inválida. Tente de novo.' });
     }
 
+    const opcoes = normalizarOpcoes(resultado.opcoes, resultado);
+    if (opcoes.length === 0) {
+      return res.status(502).json({ erro: 'A IA devolveu uma resposta inválida. Tente de novo.' });
+    }
+
+    const promptsVideo = normalizarPrompts(resultado.promptsVideo);
+    const promptsImagem = normalizarPrompts(resultado.promptsImagem);
+    const fontes = usouBusca ? extrairFontes(dados) : [];
+    const principal = opcoes[0];
+
     return res.status(200).json({
-      titulo: limpar(resultado.titulo, 40).toUpperCase(),
-      subtitulo: limpar(resultado.subtitulo, 80),
-      chamada: limpar(resultado.chamada, 40).toUpperCase(),
+      titulo: principal.titulo,
+      subtitulo: principal.subtitulo,
+      chamada: principal.chamada,
+      opcoes,
+      promptsVideo,
+      promptsImagem,
+      fontes,
+      pesquisouWeb: usouBusca,
     });
   } catch (err) {
     if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {

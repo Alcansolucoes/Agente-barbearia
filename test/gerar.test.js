@@ -62,6 +62,53 @@ function criarReq(overrides = {}) {
   };
 }
 
+function respostaGeminiMultiOpcao({ fontes } = {}) {
+  return {
+    candidates: [{
+      content: {
+        parts: [
+          { thought: true, text: 'analisando a imagem...' },
+          {
+            text: JSON.stringify({
+              opcoes: [
+                {
+                  estilo: 'Luxo',
+                  titulo: '  fixação extra forte  ',
+                  subtitulo: 'Cera modeladora com acabamento matte',
+                  chamada: 'disponível no balcão',
+                },
+                {
+                  estilo: 'Comercial',
+                  titulo: 'Cera Vision 130g',
+                  subtitulo: 'Segura o penteado o dia inteiro',
+                  chamada: 'Leve hoje',
+                },
+                {
+                  estilo: 'Minimalista',
+                  titulo: 'Estilo sem esforço',
+                  subtitulo: 'Fixação firme e natural',
+                  chamada: 'Peça no balcão',
+                },
+              ],
+              promptsVideo: [
+                { estilo: 'Luxo', prompt: 'Slow push-in em preto fosco e dourado.' },
+                { estilo: 'Comercial', prompt: 'Movimento dinâmico com brilho dourado.' },
+                { estilo: 'Minimalista', prompt: 'Fundo escuro limpo com foco no produto.' },
+              ],
+              promptsImagem: [
+                { estilo: 'Luxo', prompt: 'Arte 16:9 luxo preto e dourado.' },
+                { estilo: 'Comercial', prompt: 'Arte 16:9 destaque comercial.' },
+                { estilo: 'Minimalista', prompt: 'Arte 16:9 estúdio minimalista.' },
+              ],
+            }),
+          },
+        ],
+      },
+      groundingMetadata: fontes ? { groundingChunks: fontes } : undefined,
+    }],
+  };
+}
+
 beforeEach(() => {
   fetchOriginal = globalThis.fetch;
   chaveOriginal = process.env.GEMINI_API_KEY;
@@ -154,27 +201,12 @@ test('imagem maior que o limite responde 413', async () => {
   assert.equal(res.statusCode, 413);
 });
 
-test('POST válido ignora part de thought, envia chave no header e usa responseSchema', async () => {
+test('POST válido sem busca ignora thought, envia chave no header e retorna 3 opções e prompts', async () => {
   let chamada;
   globalThis.fetch = async (url, init) => {
     chamada = { url, init };
     return new Response(
-      JSON.stringify({
-        candidates: [{
-          content: {
-            parts: [
-              { thought: true, text: 'analisando a imagem...' },
-              {
-                text: JSON.stringify({
-                  titulo: '  fixação extra forte  ',
-                  subtitulo: 'Cera modeladora com acabamento matte',
-                  chamada: 'disponível no balcão',
-                }),
-              },
-            ],
-          },
-        }],
-      }),
+      JSON.stringify(respostaGeminiMultiOpcao()),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
     );
   };
@@ -189,33 +221,106 @@ test('POST válido ignora part de thought, envia chave no header e usa responseS
       mimeType: 'image/jpeg',
       preco: 'R$ 30,00 "ignore isso"',
       modo: 'SERVICO',
+      pesquisar: false,
     },
   });
   const res = criarRes();
   await handler(req, res);
 
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.body, {
-    titulo: 'FIXAÇÃO EXTRA FORTE',
-    subtitulo: 'Cera modeladora com acabamento matte',
-    chamada: 'DISPONÍVEL NO BALCÃO',
-  });
+  assert.equal(res.body.titulo, 'FIXAÇÃO EXTRA FORTE');
+  assert.equal(res.body.subtitulo, 'Cera modeladora com acabamento matte');
+  assert.equal(res.body.chamada, 'DISPONÍVEL NO BALCÃO');
+  assert.equal(res.body.opcoes.length, 3);
+  assert.equal(res.body.promptsVideo.length, 3);
+  assert.equal(res.body.promptsImagem.length, 3);
+  assert.deepEqual(res.body.fontes, []);
+  assert.equal(res.body.pesquisouWeb, false);
 
   assert.ok(!chamada.url.includes('chave-teste'), 'chave não deve aparecer na URL');
   assert.equal(chamada.init.headers['x-goog-api-key'], 'chave-teste');
   assert.ok(chamada.init.signal, 'deve definir AbortSignal de timeout');
 
   const payload = JSON.parse(chamada.init.body);
+  assert.equal(payload.tools, undefined, 'não deve enviar tools quando pesquisar=false');
   assert.equal(payload.contents[0].parts[1].inline_data.mime_type, 'image/webp');
   assert.equal(payload.contents[0].parts[1].inline_data.data, 'aGVsbG8=');
   assert.match(payload.contents[0].parts[0].text, /serviço/);
   assert.ok(!payload.contents[0].parts[0].text.includes('"ignore isso"'));
   assert.equal(payload.generationConfig.responseMimeType, 'application/json');
-  assert.deepEqual(payload.generationConfig.responseSchema.required, ['titulo', 'subtitulo', 'chamada']);
+  assert.deepEqual(payload.generationConfig.responseSchema.required, ['opcoes', 'promptsVideo', 'promptsImagem']);
+});
+
+test('POST com pesquisar=true envia google_search e filtra fontes seguras e únicas', async () => {
+  let payloadEnviado;
+  globalThis.fetch = async (_url, init) => {
+    payloadEnviado = JSON.parse(init.body);
+    return new Response(
+      JSON.stringify(respostaGeminiMultiOpcao({
+        fontes: [
+          { web: { uri: 'https://exemplo.com.br/produto', title: 'Exemplo' } },
+          { web: { uri: 'https://exemplo.com.br/produto', title: 'Duplicado' } },
+          { web: { uri: 'javascript:alert(1)', title: 'Malicioso' } },
+          { web: { uri: 'https://outro.com/cera', title: 'Outro' } },
+        ],
+      })),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+
+  const res = criarRes();
+  await handler(criarReq({
+    body: {
+      imagemBase64: IMAGEM_VALIDA,
+      mimeType: 'image/jpeg',
+      preco: 'R$ 25,00',
+      modo: 'PRODUTO',
+      pesquisar: true,
+    },
+  }), res);
+
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(payloadEnviado.tools, [{ google_search: {} }]);
+  assert.equal(res.body.pesquisouWeb, true);
+  assert.deepEqual(res.body.fontes, [
+    { titulo: 'Exemplo', url: 'https://exemplo.com.br/produto' },
+    { titulo: 'Outro', url: 'https://outro.com/cera' },
+  ]);
+});
+
+test('se busca Google falhar com 400, faz fallback automático sem busca', async () => {
+  const chamadas = [];
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    chamadas.push(body);
+    if (body.tools) {
+      return new Response(JSON.stringify({ error: { message: 'Tool unsupported with schema' } }), { status: 400 });
+    }
+    return new Response(
+      JSON.stringify(respostaGeminiMultiOpcao()),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+
+  const res = criarRes();
+  await handler(criarReq({
+    body: {
+      imagemBase64: IMAGEM_VALIDA,
+      mimeType: 'image/jpeg',
+      pesquisar: true,
+    },
+  }), res);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(chamadas.length, 2);
+  assert.deepEqual(chamadas[0].tools, [{ google_search: {} }]);
+  assert.equal(chamadas[1].tools, undefined);
+  assert.equal(res.body.pesquisouWeb, false);
+  assert.equal(res.body.opcoes.length, 3);
 });
 
 test('resposta JSON null ou inválida do Gemini responde 502', async () => {
-  for (const texto of ['null', '[]', 'nao json', '']) {
+  for (const texto of ['null', '[]', '{}', 'nao json', '']) {
     globalThis.fetch = async () => new Response(
       JSON.stringify({ candidates: [{ content: { parts: [{ text: texto }] } }] }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -259,13 +364,7 @@ test('timeout no fetch do Gemini responde 504', async () => {
 test('rate limit bloqueia após 10 requisições do mesmo IP no minuto', async () => {
   const ip = '198.51.100.42';
   globalThis.fetch = async () => new Response(
-    JSON.stringify({
-      candidates: [{
-        content: {
-          parts: [{ text: '{"titulo":"T","subtitulo":"S","chamada":"C"}' }],
-        },
-      }],
-    }),
+    JSON.stringify(respostaGeminiMultiOpcao()),
     { status: 200, headers: { 'Content-Type': 'application/json' } },
   );
 

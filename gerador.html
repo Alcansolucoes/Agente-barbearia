@@ -203,11 +203,19 @@
           </div>
         </div>
 
-        <div class="pt-2 border-t border-neutral-800">
+        <div class="pt-2 border-t border-neutral-800 space-y-2">
+          <label class="flex items-center justify-between cursor-pointer text-xs text-neutral-300">
+            <span>Pesquisar produto/serviço no Google</span>
+            <input id="togglePesquisa" type="checkbox" checked class="w-4 h-4 accent-gold rounded cursor-pointer">
+          </label>
           <button id="btnIA" type="button" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-sm bg-neutral-800 hover:bg-neutral-700 border border-gold/50 text-gold-light active:scale-[0.98] transition disabled:opacity-50">
             ✨ Preencher com IA (usa a foto)
           </button>
-          <p class="text-[11px] text-neutral-500 mt-1.5">A IA sugere título, subtítulo e chamada. Você pode editar depois.</p>
+          <p class="text-[11px] text-neutral-500">A IA sugere 3 opções de textos e prompts (vídeo e imagem). Você pode editar depois.</p>
+          <div id="iaOpcoesWrap" class="hidden pt-1">
+            <span class="block text-[11px] uppercase tracking-wider text-neutral-400 font-semibold mb-1.5">Variações de texto</span>
+            <div id="iaOpcoes" class="grid grid-cols-3 gap-2"></div>
+          </div>
         </div>
 
         <div class="pt-2 flex flex-col gap-2.5 border-t border-neutral-800">
@@ -260,16 +268,25 @@
             <svg class="w-5 h-5 text-gold-light" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
             </svg>
-            Copiar Prompt Vídeo (8s)
+            <span id="btnCopyPromptLabel">Copiar Prompt Vídeo (8s)</span>
           </button>
         </div>
 
         <!-- Preview rápido do prompt que será copiado -->
-        <div class="mt-4 bg-obsidian border border-neutral-800 rounded-xl p-3">
-          <div class="flex items-center justify-between mb-1">
-            <span class="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Prévia do prompt de vídeo (Kling / Runway / Veo / Luma)</span>
+        <div class="mt-4 bg-obsidian border border-neutral-800 rounded-xl p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Prompts (Kling / Runway / Veo / Luma / Imagem)</span>
+            <div class="flex items-center gap-1.5">
+              <button id="tabPromptVideo" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-gold/20 border border-gold/60 text-gold-light transition">Vídeo (8s)</button>
+              <button id="tabPromptImagem" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-neutral-900 border border-neutral-700 text-neutral-400 hover:text-white transition">Imagem (16:9)</button>
+            </div>
           </div>
+          <div id="promptEstilos" class="flex flex-wrap gap-1.5"></div>
           <p id="promptPreview" class="text-xs text-neutral-300 leading-relaxed"></p>
+          <div id="iaFontesWrap" class="hidden pt-2 border-t border-neutral-800">
+            <span class="block text-[10px] uppercase tracking-wider text-neutral-500 font-semibold mb-1">Fontes pesquisadas</span>
+            <div id="iaFontes" class="flex flex-wrap gap-x-3 gap-y-1"></div>
+          </div>
         </div>
       </div>
 
@@ -343,7 +360,16 @@
     const btnDownloadPNG = document.getElementById('btnDownloadPNG');
     const btnDownloadJPG = document.getElementById('btnDownloadJPG');
     const btnCopyPrompt = document.getElementById('btnCopyPrompt');
+    const btnCopyPromptLabel = document.getElementById('btnCopyPromptLabel');
     const btnIA = document.getElementById('btnIA');
+    const togglePesquisa = document.getElementById('togglePesquisa');
+    const iaOpcoesWrap = document.getElementById('iaOpcoesWrap');
+    const iaOpcoes = document.getElementById('iaOpcoes');
+    const tabPromptVideo = document.getElementById('tabPromptVideo');
+    const tabPromptImagem = document.getElementById('tabPromptImagem');
+    const promptEstilos = document.getElementById('promptEstilos');
+    const iaFontesWrap = document.getElementById('iaFontesWrap');
+    const iaFontes = document.getElementById('iaFontes');
     const inputCtaRef = inputCta;
     const API_IA = location.hostname === 'agente-barbearia.vercel.app'
       ? '/api/gerar'
@@ -351,6 +377,16 @@
     const promptPreview = document.getElementById('promptPreview');
     const toast = document.getElementById('toast');
     const toastText = document.getElementById('toastText');
+
+    const iaState = {
+      opcoes: [],
+      opcaoIdx: 0,
+      promptsVideo: [],
+      promptsImagem: [],
+      fontes: [],
+      tipoPrompt: 'video',
+      estiloIdx: 0,
+    };
 
     // =========================================================================
     // FUNÇÕES UTILITÁRIAS
@@ -373,8 +409,120 @@
       return `Anime esta foto de ${tipo} (${state.title.trim() || 'Ivan\'s BarberShop'}) em um comercial cinematográfico de 8 segundos, proporção horizontal 16:9, em preto fosco e dourado metálico, para rodar em loop silencioso na TV indoor da Ivan's BarberShop. Movimento de câmera: aproximação lenta e suave (slow push-in) com leve efeito parallax dando profundidade${precoInfo}. Mantenha a foto original fiel e nítida, sem distorções. Atmosfera: reflexos metálicos sutis em dourado deslizando pelas bordas e partículas discretas de luz dourada ao fundo. Ritmo elegante, estável e profissional.`;
     }
 
+    function buildImagePrompt() {
+      const tipo = state.mode === 'PRODUTO' ? 'produto de barbearia' : 'serviço de barbearia';
+      const precoInfo = state.price.trim() ? ` com selo de preço "${state.price.trim()}"` : '';
+      return `Arte publicitária horizontal 16:9 para TV indoor da Ivan's BarberShop destacando esta foto de ${tipo} (${state.title.trim() || 'Ivan\'s BarberShop'})${precoInfo}. Fundo preto fosco elegante com iluminação recortada dourada metálica, cantoneiras finas douradas, composição limpa de estúdio e máxima fidelidade ao item original.`;
+    }
+
+    function obterListaPromptsAtiva() {
+      const lista = iaState.tipoPrompt === 'imagem' ? iaState.promptsImagem : iaState.promptsVideo;
+      if (Array.isArray(lista) && lista.length > 0) return lista;
+      return [{
+        estilo: 'Padrão',
+        prompt: iaState.tipoPrompt === 'imagem' ? buildImagePrompt() : buildVideoPrompt(),
+      }];
+    }
+
+    function obterPromptAtivo() {
+      const lista = obterListaPromptsAtiva();
+      const item = lista[iaState.estiloIdx] || lista[0];
+      return item ? item.prompt : '';
+    }
+
+    function aplicarOpcaoTexto(idx) {
+      const opcao = iaState.opcoes[idx];
+      if (!opcao) return;
+      iaState.opcaoIdx = idx;
+      state.title = opcao.titulo || state.title;
+      state.subtitle = opcao.subtitulo || state.subtitle;
+      state.cta = opcao.chamada || state.cta;
+      inputTitle.value = state.title;
+      inputSubtitle.value = state.subtitle;
+      inputCtaRef.value = state.cta;
+      renderOpcoesIA();
+      renderCanvas();
+    }
+
+    function renderOpcoesIA() {
+      iaOpcoes.replaceChildren();
+      if (!iaState.opcoes.length) {
+        iaOpcoesWrap.classList.add('hidden');
+        return;
+      }
+      iaOpcoesWrap.classList.remove('hidden');
+      iaState.opcoes.forEach((op, idx) => {
+        const ativo = idx === iaState.opcaoIdx;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = op.estilo || `Opção ${idx + 1}`;
+        btn.className = ativo
+          ? 'py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-gold/20 border border-gold/70 text-gold-light transition truncate'
+          : 'py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-obsidian border border-neutral-700 text-neutral-300 hover:border-gold/50 transition truncate';
+        btn.addEventListener('click', () => aplicarOpcaoTexto(idx));
+        iaOpcoes.appendChild(btn);
+      });
+    }
+
+    function renderFontesIA() {
+      iaFontes.replaceChildren();
+      if (!iaState.fontes.length) {
+        iaFontesWrap.classList.add('hidden');
+        return;
+      }
+      iaFontesWrap.classList.remove('hidden');
+      iaState.fontes.forEach((fonte) => {
+        try {
+          const parsed = new URL(fonte.url);
+          if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return;
+          const a = document.createElement('a');
+          a.href = parsed.href;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = fonte.titulo || parsed.hostname;
+          a.className = 'text-[11px] text-gold-light/80 hover:text-gold-light underline decoration-gold/40 truncate max-w-[200px]';
+          iaFontes.appendChild(a);
+        } catch {
+          // ignora URL inválida
+        }
+      });
+    }
+
+    function renderTabsPrompt() {
+      const videoAtivo = iaState.tipoPrompt === 'video';
+      tabPromptVideo.className = videoAtivo
+        ? 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-gold/20 border border-gold/60 text-gold-light transition'
+        : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-neutral-900 border border-neutral-700 text-neutral-400 hover:text-white transition';
+      tabPromptImagem.className = !videoAtivo
+        ? 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-gold/20 border border-gold/60 text-gold-light transition'
+        : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-neutral-900 border border-neutral-700 text-neutral-400 hover:text-white transition';
+      btnCopyPromptLabel.textContent = videoAtivo ? 'Copiar Prompt Vídeo (8s)' : 'Copiar Prompt Imagem';
+    }
+
     function updatePromptPreview() {
-      promptPreview.textContent = buildVideoPrompt();
+      renderTabsPrompt();
+      const lista = obterListaPromptsAtiva();
+      if (iaState.estiloIdx >= lista.length) iaState.estiloIdx = 0;
+
+      promptEstilos.replaceChildren();
+      if (lista.length > 1) {
+        lista.forEach((item, idx) => {
+          const ativo = idx === iaState.estiloIdx;
+          const pill = document.createElement('button');
+          pill.type = 'button';
+          pill.textContent = item.estilo || `Opção ${idx + 1}`;
+          pill.className = ativo
+            ? 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-gold/20 border border-gold/60 text-gold-light transition'
+            : 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-900 border border-neutral-700 text-neutral-400 hover:text-white transition';
+          pill.addEventListener('click', () => {
+            iaState.estiloIdx = idx;
+            updatePromptPreview();
+          });
+          promptEstilos.appendChild(pill);
+        });
+      }
+
+      promptPreview.textContent = obterPromptAtivo();
     }
 
     // Quebra de linha automática para textos longos no Canvas
@@ -895,9 +1043,31 @@
     btnDownloadPNG.addEventListener('click', () => downloadImage('png'));
     btnDownloadJPG.addEventListener('click', () => downloadImage('jpg'));
 
-    // Copiar prompt de vídeo (compatível com iFrame via execCommand)
-    btnCopyPrompt.addEventListener('click', () => {
-      const text = buildVideoPrompt();
+    tabPromptVideo.addEventListener('click', () => {
+      iaState.tipoPrompt = 'video';
+      iaState.estiloIdx = 0;
+      updatePromptPreview();
+    });
+
+    tabPromptImagem.addEventListener('click', () => {
+      iaState.tipoPrompt = 'imagem';
+      iaState.estiloIdx = 0;
+      updatePromptPreview();
+    });
+
+    // Copiar prompt selecionado (compatível com iFrame via execCommand)
+    btnCopyPrompt.addEventListener('click', async () => {
+      const text = obterPromptAtivo();
+      const rotulo = iaState.tipoPrompt === 'imagem' ? 'Prompt de imagem copiado!' : 'Prompt de vídeo copiado!';
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          showToast(rotulo);
+          return;
+        }
+      } catch {
+        // cai no fallback abaixo
+      }
       const textarea = document.createElement('textarea');
       textarea.value = text;
       textarea.style.position = 'fixed';
@@ -906,21 +1076,22 @@
       textarea.select();
       try {
         document.execCommand('copy');
-        showToast('Prompt de vídeo copiado!');
+        showToast(rotulo);
       } catch (err) {
         showToast('Não foi possível copiar automaticamente.');
       }
       document.body.removeChild(textarea);
     });
 
-    // Preencher textos com IA a partir da foto (chave fica no servidor)
+    // Preencher textos e prompts com IA a partir da foto (chave fica no servidor)
     async function preencherComIA() {
       if (!state.image) {
         showToast('Envie uma foto primeiro.');
         return;
       }
+      const pesquisar = Boolean(togglePesquisa && togglePesquisa.checked);
       btnIA.disabled = true;
-      btnIA.textContent = 'Analisando a foto...';
+      btnIA.textContent = pesquisar ? 'Pesquisando e analisando a foto...' : 'Analisando a foto...';
       try {
         // Reduz a foto antes de enviar para ficar leve.
         const escala = Math.min(1, 1024 / Math.max(state.image.width, state.image.height));
@@ -936,20 +1107,30 @@
             imagemBase64: mini.toDataURL('image/jpeg', 0.85),
             mimeType: 'image/jpeg',
             preco: state.price,
-            modo: state.mode
+            modo: state.mode,
+            pesquisar
           })
         });
         const dados = await resposta.json().catch(() => ({}));
         if (!resposta.ok) throw new Error(dados.erro || 'A IA não respondeu.');
 
-        state.title = dados.titulo || state.title;
-        state.subtitle = dados.subtitulo || state.subtitle;
-        state.cta = dados.chamada || state.cta;
-        inputTitle.value = state.title;
-        inputSubtitle.value = state.subtitle;
-        inputCtaRef.value = state.cta;
-        renderCanvas();
-        showToast('Textos sugeridos pela IA!');
+        iaState.opcoes = Array.isArray(dados.opcoes) && dados.opcoes.length
+          ? dados.opcoes
+          : [{ estilo: 'Padrão', titulo: dados.titulo || state.title, subtitulo: dados.subtitulo || state.subtitle, chamada: dados.chamada || state.cta }];
+        iaState.promptsVideo = Array.isArray(dados.promptsVideo) ? dados.promptsVideo : [];
+        iaState.promptsImagem = Array.isArray(dados.promptsImagem) ? dados.promptsImagem : [];
+        iaState.fontes = Array.isArray(dados.fontes) ? dados.fontes : [];
+        iaState.estiloIdx = 0;
+
+        aplicarOpcaoTexto(0);
+        renderFontesIA();
+        updatePromptPreview();
+
+        const qtdPrompts = Math.max(iaState.promptsVideo.length, iaState.promptsImagem.length);
+        const msg = dados.pesquisouWeb && iaState.fontes.length
+          ? `IA concluiu com pesquisa na web (${qtdPrompts || 1} opções)!`
+          : `${iaState.opcoes.length} opções de texto e prompts geradas!`;
+        showToast(msg);
       } catch (err) {
         showToast(err.message || 'Não foi possível usar a IA.');
       } finally {
