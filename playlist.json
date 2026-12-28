@@ -36,6 +36,27 @@
       "title": "Vídeo 3",
       "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/852481958_1798340383455390.mp4",
       "duration": 30
+    },
+    {
+      "id": "vid-01",
+      "type": "video",
+      "title": "Vídeo 1",
+      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/1026528752_1798396180586035.mp4",
+      "duration": 30
+    },
+    {
+      "id": "vid-04",
+      "type": "video",
+      "title": "Vídeo 4",
+      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/171363097_1798395811016759.mp4",
+      "duration": 30
+    },
+    {
+      "id": "img-02",
+      "type": "imagem",
+      "title": "Imagem 2",
+      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/ivans-barbershop-cera-extra-forte.png",
+      "duration": 10
     }
   ]
 }
