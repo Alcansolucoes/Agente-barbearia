@@ -205,8 +205,8 @@
 
         <div class="pt-2 border-t border-neutral-800 space-y-2">
           <label class="flex items-center justify-between cursor-pointer text-xs text-neutral-300">
-            <span>Pesquisar produto/serviço no Google</span>
-            <input id="togglePesquisa" type="checkbox" checked class="w-4 h-4 accent-gold rounded cursor-pointer">
+            <span>Pesquisar no Google (requer cota de busca)</span>
+            <input id="togglePesquisa" type="checkbox" class="w-4 h-4 accent-gold rounded cursor-pointer">
           </label>
           <button id="btnIA" type="button" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-sm bg-neutral-800 hover:bg-neutral-700 border border-gold/50 text-gold-light active:scale-[0.98] transition disabled:opacity-50">
             ✨ Preencher com IA (usa a foto)
@@ -1127,9 +1127,11 @@
         updatePromptPreview();
 
         const qtdPrompts = Math.max(iaState.promptsVideo.length, iaState.promptsImagem.length);
-        const msg = dados.pesquisouWeb && iaState.fontes.length
-          ? `IA concluiu com pesquisa na web (${qtdPrompts || 1} opções)!`
-          : `${iaState.opcoes.length} opções de texto e prompts geradas!`;
+        const msg = dados.aviso
+          ? dados.aviso
+          : (dados.pesquisouWeb && iaState.fontes.length
+            ? `IA concluiu com pesquisa na web (${qtdPrompts || 1} opções)!`
+            : `${iaState.opcoes.length} opções de texto e prompts geradas!`);
         showToast(msg);
       } catch (err) {
         showToast(err.message || 'Não foi possível usar a IA.');

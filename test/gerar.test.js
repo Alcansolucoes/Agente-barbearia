@@ -288,35 +288,38 @@ test('POST com pesquisar=true envia google_search e filtra fontes seguras e úni
   ]);
 });
 
-test('se busca Google falhar com 400, faz fallback automático sem busca', async () => {
-  const chamadas = [];
-  globalThis.fetch = async (_url, init) => {
-    const body = JSON.parse(init.body);
-    chamadas.push(body);
-    if (body.tools) {
-      return new Response(JSON.stringify({ error: { message: 'Tool unsupported with schema' } }), { status: 400 });
-    }
-    return new Response(
-      JSON.stringify(respostaGeminiMultiOpcao()),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    );
-  };
+test('se busca Google falhar com 400 ou 429, faz fallback automático sem busca', async () => {
+  for (const statusErro of [400, 429]) {
+    const chamadas = [];
+    globalThis.fetch = async (_url, init) => {
+      const body = JSON.parse(init.body);
+      chamadas.push(body);
+      if (body.tools) {
+        return new Response(JSON.stringify({ error: { message: 'Search unavailable' } }), { status: statusErro });
+      }
+      return new Response(
+        JSON.stringify(respostaGeminiMultiOpcao()),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    };
 
-  const res = criarRes();
-  await handler(criarReq({
-    body: {
-      imagemBase64: IMAGEM_VALIDA,
-      mimeType: 'image/jpeg',
-      pesquisar: true,
-    },
-  }), res);
+    const res = criarRes();
+    await handler(criarReq({
+      body: {
+        imagemBase64: IMAGEM_VALIDA,
+        mimeType: 'image/jpeg',
+        pesquisar: true,
+      },
+    }), res);
 
-  assert.equal(res.statusCode, 200);
-  assert.equal(chamadas.length, 2);
-  assert.deepEqual(chamadas[0].tools, [{ google_search: {} }]);
-  assert.equal(chamadas[1].tools, undefined);
-  assert.equal(res.body.pesquisouWeb, false);
-  assert.equal(res.body.opcoes.length, 3);
+    assert.equal(res.statusCode, 200);
+    assert.equal(chamadas.length, 2);
+    assert.deepEqual(chamadas[0].tools, [{ google_search: {} }]);
+    assert.equal(chamadas[1].tools, undefined);
+    assert.equal(res.body.pesquisouWeb, false);
+    assert.equal(res.body.opcoes.length, 3);
+    assert.ok(res.body.aviso, `esperava aviso para status ${statusErro}`);
+  }
 });
 
 test('resposta JSON null ou inválida do Gemini responde 502', async () => {

@@ -334,6 +334,7 @@ export default async function handler(req, res) {
 
   try {
     let usouBusca = pesquisar;
+    let aviso = '';
     let resposta = await chamarGemini({
       chave,
       prompt: montarPrompt(preco, corpo.modo, pesquisar),
@@ -341,10 +342,13 @@ export default async function handler(req, res) {
       comBusca: pesquisar,
     });
 
-    if (!resposta.ok && pesquisar && resposta.status !== 429 && resposta.status !== 401 && resposta.status !== 403) {
+    if (!resposta.ok && pesquisar && resposta.status !== 401 && resposta.status !== 403) {
       const detalheBusca = await lerErroGemini(resposta);
       console.error('Busca Google indisponível, tentando sem busca', resposta.status, detalheBusca);
       usouBusca = false;
+      aviso = resposta.status === 429
+        ? 'Pesquisa Google sem cota nesta chave; sugestões geradas pela foto.'
+        : 'Pesquisa Google indisponível agora; sugestões geradas pela foto.';
       resposta = await chamarGemini({
         chave,
         prompt: montarPrompt(preco, corpo.modo, false),
@@ -389,7 +393,7 @@ export default async function handler(req, res) {
     const fontes = usouBusca ? extrairFontes(dados) : [];
     const principal = opcoes[0];
 
-    return res.status(200).json({
+    const retorno = {
       titulo: principal.titulo,
       subtitulo: principal.subtitulo,
       chamada: principal.chamada,
@@ -398,7 +402,10 @@ export default async function handler(req, res) {
       promptsImagem,
       fontes,
       pesquisouWeb: usouBusca,
-    });
+    };
+    if (aviso) retorno.aviso = aviso;
+
+    return res.status(200).json(retorno);
   } catch (err) {
     if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
       console.error('Timeout ao chamar o Gemini');
