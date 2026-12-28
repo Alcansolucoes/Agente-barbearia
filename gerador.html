@@ -345,7 +345,9 @@
     const btnCopyPrompt = document.getElementById('btnCopyPrompt');
     const btnIA = document.getElementById('btnIA');
     const inputCtaRef = inputCta;
-    const API_IA = 'https://ivans-ia-api.vercel.app/api/gerar';
+    const API_IA = location.hostname === 'agente-barbearia.vercel.app'
+      ? '/api/gerar'
+      : 'https://agente-barbearia.vercel.app/api/gerar';
     const promptPreview = document.getElementById('promptPreview');
     const toast = document.getElementById('toast');
     const toastText = document.getElementById('toastText');
