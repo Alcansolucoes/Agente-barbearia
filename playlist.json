@@ -64,6 +64,20 @@
       "title": "Vídeo 5",
       "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/109769054_1798477637304643.mp4",
       "duration": 30
+    },
+    {
+      "id": "img-03",
+      "type": "imagem",
+      "title": "Imagem 3",
+      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/ivans-barbershop-leave-in-2a.png",
+      "duration": 10
+    },
+    {
+      "id": "img-04",
+      "type": "imagem",
+      "title": "Imagem 4",
+      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/ivans-barbershop-shampoo-anti-caspa.png",
+      "duration": 10
     }
   ]
 }
