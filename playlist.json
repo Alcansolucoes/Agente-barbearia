@@ -24,13 +24,6 @@
       "duration": 10
     },
     {
-      "id": "vid-02",
-      "type": "video",
-      "title": "Vídeo 2",
-      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/196504358_1798340593879074.mp4",
-      "duration": 30
-    },
-    {
       "id": "vid-01",
       "type": "video",
       "title": "Vídeo 1",
