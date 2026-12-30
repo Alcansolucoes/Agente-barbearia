@@ -52,13 +52,6 @@
       "duration": 30
     },
     {
-      "id": "img-02",
-      "type": "imagem",
-      "title": "Imagem 2",
-      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/ivans-barbershop-cera-extra-forte.png",
-      "duration": 10
-    },
-    {
       "id": "vid-05",
       "type": "video",
       "title": "Vídeo 5",
