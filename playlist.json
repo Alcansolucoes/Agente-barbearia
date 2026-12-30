@@ -29,6 +29,69 @@
       "title": "Vídeo 1",
       "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/pomada%20Walker.mp4",
       "duration": 30
+    },
+    {
+      "id": "vid-02",
+      "type": "video",
+      "title": "Vídeo 2",
+      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/an%C3%BAncio%20fim%20de%20ano%20.mp4",
+      "duration": 30
+    },
+    {
+      "id": "vid-03",
+      "type": "video",
+      "title": "Vídeo 3",
+      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/barba%20designer.mp4",
+      "duration": 30
+    },
+    {
+      "id": "vid-04",
+      "type": "video",
+      "title": "Vídeo 4",
+      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/corte%20degrad%C3%AA%20.mp4",
+      "duration": 30
+    },
+    {
+      "id": "vid-05",
+      "type": "video",
+      "title": "Vídeo 5",
+      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/corte%20feminino.mp4",
+      "duration": 30
+    },
+    {
+      "id": "vid-06",
+      "type": "video",
+      "title": "Vídeo 6",
+      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/corte%20social.mp4",
+      "duration": 30
+    },
+    {
+      "id": "vid-07",
+      "type": "video",
+      "title": "Vídeo 7",
+      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/luzes.mp4",
+      "duration": 30
+    },
+    {
+      "id": "vid-08",
+      "type": "video",
+      "title": "Vídeo 8",
+      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/pezinho.mp4",
+      "duration": 30
+    },
+    {
+      "id": "vid-09",
+      "type": "video",
+      "title": "Vídeo 9",
+      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/platinado.mp4",
+      "duration": 30
+    },
+    {
+      "id": "vid-10",
+      "type": "video",
+      "title": "Vídeo 10",
+      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/sobrancelha%20cera.mp4",
+      "duration": 30
     }
   ]
 }
