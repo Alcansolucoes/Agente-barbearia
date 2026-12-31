@@ -38,13 +38,6 @@
       "duration": 30
     },
     {
-      "id": "vid-06",
-      "type": "video",
-      "title": "Vídeo 6",
-      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/corte%20social.mp4",
-      "duration": 30
-    },
-    {
       "id": "vid-07",
       "type": "video",
       "title": "Vídeo 7",
