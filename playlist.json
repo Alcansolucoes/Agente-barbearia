@@ -31,13 +31,6 @@
       "duration": 30
     },
     {
-      "id": "vid-03",
-      "type": "video",
-      "title": "Vídeo 3",
-      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/barba%20designer.mp4",
-      "duration": 30
-    },
-    {
       "id": "vid-04",
       "type": "video",
       "title": "Vídeo 4",
