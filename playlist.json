@@ -31,13 +31,6 @@
       "duration": 30
     },
     {
-      "id": "vid-04",
-      "type": "video",
-      "title": "Vídeo 4",
-      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/corte%20degrad%C3%AA%20.mp4",
-      "duration": 30
-    },
-    {
       "id": "vid-05",
       "type": "video",
       "title": "Vídeo 5",
@@ -56,13 +49,6 @@
       "type": "video",
       "title": "Vídeo 7",
       "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/luzes.mp4",
-      "duration": 30
-    },
-    {
-      "id": "vid-08",
-      "type": "video",
-      "title": "Vídeo 8",
-      "url": "https://alcansolucoes.github.io/Agente-barbearia/midia/pezinho.mp4",
       "duration": 30
     },
     {
